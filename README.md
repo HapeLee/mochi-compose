@@ -1,106 +1,59 @@
-<div align="center">
+<p align="center">
+  <img src="docs/assets/mochi-cover.svg" alt="Mochi Compose" width="100%">
+</p>
 
-<img src="docs/assets/mochi-cover.svg" alt="Mochi 麻薯" width="100%">
+<p align="center">Jetpack Compose components with iOS-style motion, G2 continuous corners and an AGSL liquid glass.</p>
 
-# Mochi Compose
+<p align="center">
+  <a href="https://central.sonatype.com/artifact/io.github.feice11/mochi-compose"><img src="https://img.shields.io/maven-central/v/io.github.feice11/mochi-compose?label=Maven%20Central" alt="Maven Central"></a>
+  <a href="https://github.com/feice11/mochi-compose/actions/workflows/build.yml"><img src="https://github.com/feice11/mochi-compose/actions/workflows/build.yml/badge.svg" alt="Build"></a>
+  <img src="https://img.shields.io/badge/minSdk-23-3DDC84?logo=android&logoColor=white" alt="minSdk 23">
+  <img src="https://img.shields.io/badge/Kotlin-2.3-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin 2.3">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License"></a>
+</p>
 
-软、弹、跟手的 Jetpack Compose 组件库。配色和字阶来自 MD3 Expressive，交互和动效照着 iOS 26 做，形状统一用 G2 连续圆角。
+<p align="center">
+  English · <a href="README.zh-CN.md">简体中文</a> · <a href="https://github.com/feice11/mochi-compose/releases/latest">Demo APK</a> · <a href="CHANGELOG.md">Changelog</a>
+</p>
 
-[![Maven Central](https://img.shields.io/maven-central/v/io.github.feice11/mochi-compose)](https://central.sonatype.com/artifact/io.github.feice11/mochi-compose)
-[![Build](https://github.com/feice11/mochi-compose/actions/workflows/build.yml/badge.svg)](https://github.com/feice11/mochi-compose/actions/workflows/build.yml)
-![minSdk](https://img.shields.io/badge/minSdk-23-3DDC84?logo=android&logoColor=white)
-![Kotlin](https://img.shields.io/badge/Kotlin-2.3-7F52FF?logo=kotlin&logoColor=white)
-[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+<p align="center">
+  <a href="https://afdian.com/a/feice"><img src="docs/assets/sponsor-en.svg" alt="Sponsor Mochi on afdian" height="68"></a>
+</p>
 
-简体中文 · [English](README.en.md) · [下载示例 APK](https://github.com/feice11/mochi-compose/releases/latest)
-
-<a href="https://afdian.com/a/feice"><img src="docs/assets/sponsor-zh.svg" alt="在爱发电支持 Mochi" height="56"></a>
-
-</div>
-
-## 效果
-
-下面都是示例 app 在模拟器上的录屏。特写用的是 0.5 倍速。
-
-### MD3 抹茶绿
+Mochi is a UI library for Android apps built with Jetpack Compose. Colors and type follow Material 3 Expressive; interaction and motion follow iOS 26: controls stretch under the finger, menus grow out of the button that opened them, and pages push and pop with interruptible springs. It does not depend on `material3`.
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="docs/assets/preview/open.gif" width="260"><br><sub>卡片展开成页面</sub></td>
-    <td align="center" width="33%"><img src="docs/assets/preview/onboarding.gif" width="260"><br><sub>首次启动的引导</sub></td>
-    <td align="center" width="33%"><img src="docs/assets/preview/reveal.gif" width="260"><br><sub>切换深浅色</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/assets/preview/menu.gif" width="260"><br><sub>菜单从按钮里长出来（0.5×）</sub></td>
-    <td align="center"><img src="docs/assets/preview/theme.gif" width="260"><br><sub>Mochi / Nothing 两套外观，颜色过渡、字体模糊替换（0.5×）</sub></td>
-    <td align="center"><img src="docs/assets/preview/switch.gif" width="200"><br><sub>开关按住放大、拖动跟手（0.5×）</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/assets/preview/group.gif" width="260"><br><sub>按住按钮，和旁边的融在一起（0.5×）</sub></td>
-    <td align="center"><img src="docs/assets/preview/swipe.gif" width="260"><br><sub>左右滑出操作（0.5×）</sub></td>
-    <td align="center"><img src="docs/assets/preview/counter.gif" width="260"><br><sub>数字逐位滚动（0.5×）</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/assets/preview/icon.gif" width="260"><br><sub>图标原位变形（0.5×）</sub></td>
-    <td align="center"><img src="docs/assets/preview/draw.gif" width="260"><br><sub>图标一笔笔画出、擦掉（0.5×）</sub></td>
-    <td align="center"><img src="docs/assets/preview/home.png" width="200"><br><sub>组件目录</sub></td>
+    <td align="center" width="25%"><img src="docs/assets/preview/catalog.png" alt="Component catalog"><br><sub>Component catalog</sub></td>
+    <td align="center" width="25%"><img src="docs/assets/preview/glass.png" alt="Liquid glass tab bar"><br><sub>Liquid glass tab bar</sub></td>
+    <td align="center" width="25%"><img src="docs/assets/preview/menu-dark.png" alt="Glass menu, dark mode"><br><sub>Glass menu, dark mode</sub></td>
+    <td align="center" width="25%"><img src="docs/assets/preview/nothing.png" alt="Nothing appearance"><br><sub>Nothing appearance</sub></td>
   </tr>
 </table>
 
-### Nothing 外观
-
-换成 Nothing 外观后，布局、图标和动效不变，配色和字体换成 Nothing 的风格：点阵数字、红色强调、衬线标题。液态玻璃（长期 Beta）和模糊效果是独立的开关，三套外观都能打开。
-
-<table>
-  <tr>
-    <td align="center" width="33%"><img src="docs/assets/preview/n_home.png" width="200"><br><sub>Nothing 外观的组件目录</sub></td>
-    <td align="center" width="33%"><img src="docs/assets/preview/n_tabbar.gif" width="260"><br><sub>标签栏（0.5×）</sub></td>
-    <td align="center" width="33%"><img src="docs/assets/preview/n_counter.gif" width="260"><br><sub>点阵数字逐位滚动（0.5×）</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/assets/preview/n_progress.gif" width="260"><br><sub>进度条和按钮里的加载（0.5×）</sub></td>
-    <td align="center"><img src="docs/assets/preview/n_download.gif" width="260"><br><sub>App Store 式下载按钮（0.5×）</sub></td>
-    <td align="center"><img src="docs/assets/preview/n_gauge.gif" width="260"><br><sub>仪表跟着拖动（0.5×）</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/assets/preview/n_spokes.gif" width="260"><br><sub>下拉刷新的辐条一根根出现（0.5×）</sub></td>
-    <td align="center"><img src="docs/assets/preview/n_skeleton.gif" width="260"><br><sub>骨架占位，加载完原地淡入（0.5×）</sub></td>
-    <td align="center"></td>
-  </tr>
-</table>
-
-目前有 20 多个组件：下拉菜单、标签栏、按钮、开关、滑块、步进器、分组列表、底部面板、分段选择器、对话框、输入框、提示、长按预览、大标题和搜索栏、侧边栏、滚筒和日期选择、日历、取色器、弹出层、轮播、下拉刷新、徽标、工具栏。还有一套页面导航（侧推、卡片展开、共享顶栏、预测性返回），以及按压高光、橡皮筋、融球这些可以拿去给自己组件用的效果。
-
-这个库不依赖 material3。Nothing 外观的用法见 [Nothing 外观](docs/zh_CN/guide/nothing-theme.md)。
-
-## 安装
-
-发布在 Maven Central，不用加仓库，版本号看上面的徽章：
+## Installation
 
 ```kotlin
-implementation("io.github.feice11:mochi-compose:<版本>")
+dependencies {
+    implementation("io.github.feice11:mochi-compose:0.3.0")
+
+    // Optional
+    implementation("io.github.feice11:mochi-icons:0.3.0")   // Ionicons as Compose icons
+    implementation("io.github.feice11:mochi-ios:0.3.0")     // iOS appearance
+    implementation("io.github.feice11:mochi-nothing:0.3.0") // Nothing appearance
+}
 ```
 
-图标、外观各自一个模块，按需加（都依赖 mochi-compose）：
+Requires compileSdk 36 and Kotlin 2.3. Artifacts are on Maven Central; 0.1.x builds remain on JitPack as `com.github.feice11:mochi-compose`.
 
-```kotlin
-implementation("io.github.feice11:mochi-icons:<版本>")   // 全套 Ionicons，见「图标」
-implementation("io.github.feice11:mochi-ios:<版本>")     // iOS 外观与玻璃材质
-implementation("io.github.feice11:mochi-nothing:<版本>") // Nothing 外观
-```
-
-0.1.x 的旧版本仍在 JitPack（`com.github.feice11:mochi-compose`，需要加 `maven("https://jitpack.io")` 仓库）。
-
-需要 compileSdk 36 以上、Kotlin 2.3 以上（Capsule 依赖 Compose 1.10）。
-
-## 用起来
+## Usage
 
 ```kotlin
 setContent {
     MochiTheme(controller = remember { ThemeController(ColorSchemeMode.MonetSystem) }) {
         var expanded by remember { mutableStateOf(false) }
         var selected by remember { mutableIntStateOf(0) }
-        val items = remember { persistentListOf(MochiItem("最近"), MochiItem("名称"), MochiItem("大小")) }
+        val items = remember { persistentListOf(MochiItem("Recent"), MochiItem("Name"), MochiItem("Size")) }
 
         MochiDropdown(
             expanded = expanded,
@@ -109,55 +62,72 @@ setContent {
             onItemClick = { selected = it },
             selectedIndex = selected,
         ) {
-            Text("排序：${items[selected].label}")
+            Text("Sort by ${items[selected].label}")
         }
     }
 }
 ```
 
-要做一整个应用，最快的办法是把 [MochiAppStarter.kt](example/src/main/java/ui/feice/mochi/starter/MochiAppStarter.kt) 复制过去改。它是一个能直接跑的三页骨架：首页卡片、列表、详情，主题、导航、共享顶栏都已经接好。怎么注册见 [接入指南](docs/zh_CN/guide/application-integration.md#3-复制完整应用骨架)。
+Glass is a theme setting. Components read it themselves, so screens need no branches:
 
-用这个库写应用（包括让 AI 写）之前，请先看 [应用接入规范](docs/zh_CN/guide/application-integration.md) 和 [设计规范](docs/zh_CN/guide/design-principles.md)。很多效果要按规范接才会生效，比如侧推页的顶栏按钮要登记 `navId` 才会在转场里共享。给 AI 用的入口是 [llms.txt](llms.txt)。
-
-## 文档
-
-组件：[下拉菜单](docs/zh_CN/components/dropdown.md) · [标签栏](docs/zh_CN/components/tabbar.md) · [按钮](docs/zh_CN/components/button.md) · [开关](docs/zh_CN/components/switch.md) · [滑块](docs/zh_CN/components/slider.md) · [强度调整条](docs/zh_CN/components/intensity-slider.md) · [步进器](docs/zh_CN/components/stepper.md) · [列表](docs/zh_CN/components/list.md) · [底部面板](docs/zh_CN/components/sheet.md) · [分段选择器](docs/zh_CN/components/segmented.md) · [对话框](docs/zh_CN/components/dialog.md) · [文字输入](docs/zh_CN/components/textfield.md) · [提示](docs/zh_CN/components/toast.md) · [长按预览](docs/zh_CN/components/context-menu.md) · [大标题与搜索栏](docs/zh_CN/components/navbar.md) · [侧边栏](docs/zh_CN/components/sidebar.md) · [滚筒与时间日期](docs/zh_CN/components/picker.md) · [日历](docs/zh_CN/components/calendar.md) · [颜色选择](docs/zh_CN/components/color-picker.md) · [弹出层与确认](docs/zh_CN/components/popover.md) · [轮播与页面指示器](docs/zh_CN/components/pager.md) · [下拉刷新与空状态](docs/zh_CN/components/refresh.md) · [徽标、头像与仪表](docs/zh_CN/components/badge.md) · [工具栏与长按确认](docs/zh_CN/components/toolbar.md) · [选择芯片](docs/zh_CN/components/chip.md) · [选择卡片与缩小预览](docs/zh_CN/components/select-frame.md) · [图标](docs/zh_CN/components/icons.md)
-
-指南：[应用接入规范](docs/zh_CN/guide/application-integration.md) · [主题](docs/zh_CN/guide/theme.md) · [通用效果](docs/zh_CN/guide/effects.md) · [内容变换](docs/zh_CN/guide/content-transitions.md) · [导航与页面转场](docs/zh_CN/guide/navigation.md) · [越界回弹](docs/zh_CN/guide/overscroll.md) · [触感](docs/zh_CN/guide/haptics.md) · [HDR 高光（实验性）](docs/zh_CN/guide/hdr.md) · [Nothing 外观](docs/zh_CN/guide/nothing-theme.md) · [iOS 外观与玻璃材质（长期 Beta）](docs/zh_CN/guide/ios-theme.md) · [兼容性](docs/zh_CN/guide/compatibility.md)
-
-想改库本身的话：[设计理念](docs/zh_CN/guide/philosophy.md) · [设计规范](docs/zh_CN/guide/design-principles.md) · [新增组件](docs/zh_CN/guide/adding-components.md) · [贡献指南](CONTRIBUTING.md) · [更新日志](CHANGELOG.md)
-
-## 兼容性
-
-只支持 Android，minSdk 23。低版本会降级，但不会坏：
-
-- 融球、阴影、融色要 API 33（`RuntimeShader`）。更低的版本会画成两块纯色的圆角形状，手势和其他动画照常。
-- 模糊要 Android 12。更低的版本只有淡入淡出和缩放。
-- 系统取色要 Android 12。更老的系统用你给的种子色生成配色。
-- 开发者选项里把动画关掉时，果冻、融球、橡皮筋这些弹性效果也会跟着关掉。
-
-各版本的具体差异见 [兼容性](docs/zh_CN/guide/compatibility.md)。
-
-## 自己构建
-
-需要 JDK 17 和 Android SDK 36。
-
-```bash
-./gradlew :mochi-compose:assembleRelease
+```kotlin
+MochiTheme(colors = colors, materials = mochiGlassMaterials()) { /* … */ }
 ```
+
+To start a new app, copy [MochiAppStarter.kt](example/src/main/java/ui/feice/mochi/starter/MochiAppStarter.kt). It is a runnable three-screen skeleton with the theme, navigation and shared toolbar already connected. The [integration guide](docs/guide/application-integration.md) explains what each piece expects; [llms.txt](llms.txt) is the short version for coding assistants.
+
+## Components
+
+- Controls: [buttons and button groups](docs/components/button.md), [chips](docs/components/chip.md), [segmented control](docs/components/segmented.md), [switch](docs/components/switch.md), [slider](docs/components/slider.md), [intensity slider](docs/components/intensity-slider.md), [stepper](docs/components/stepper.md), [text field](docs/components/textfield.md)
+- Menus and overlays: [dropdown](docs/components/dropdown.md), [context menu](docs/components/context-menu.md), [popover](docs/components/popover.md), [dialog](docs/components/dialog.md), [toast](docs/components/toast.md), [sheet](docs/components/sheet.md)
+- Lists: [grouped list, editing, index bar](docs/components/list.md), [pull to refresh](docs/components/refresh.md), [toolbars](docs/components/toolbar.md)
+- Pickers: [wheel, date and time](docs/components/picker.md), [calendar](docs/components/calendar.md), [color picker](docs/components/color-picker.md), [selection cards](docs/components/select-frame.md)
+- Display: [carousel](docs/components/pager.md), [badges, avatars and gauges](docs/components/badge.md), [icons](docs/components/icons.md)
+- Navigation: [large title and search](docs/components/navbar.md), [tab bar](docs/components/tabbar.md), [sidebar](docs/components/sidebar.md), [page transitions and predictive back](docs/guide/navigation.md)
+
+Guides: [theme and materials](docs/guide/theme.md), [effects](docs/guide/effects.md), [content transitions](docs/guide/content-transitions.md), [overscroll](docs/guide/overscroll.md), [haptics](docs/guide/haptics.md), [iOS appearance](docs/guide/ios-theme.md), [Nothing appearance](docs/guide/nothing-theme.md), [HDR highlights](docs/guide/hdr.md), [compatibility](docs/guide/compatibility.md).
+
+## Compatibility
+
+Android only, minSdk 23. Effects degrade on older releases instead of failing:
+
+| Feature | Full version | Fallback |
+|---|---|---|
+| Liquid glass | Android 13 | Android 12: system blur with color matrix. Older: solid color |
+| Metaballs, shadows, color blending | Android 13 (`RuntimeShader`) | Two solid rounded shapes |
+| Blur, dynamic color | Android 12 | Fade and scale; palette from your seed color |
+
+When animations are turned off in developer options, spring and stretch effects turn off too. Apps can also set `LocalMochiReduceMotion`.
+
+## Stability
+
+Mochi is pre-1.0. Minor releases can break source compatibility; each break is listed under **Breaking** in the [changelog](CHANGELOG.md) with migration notes. Liquid glass is in beta and may change look and API between minor releases. Public API is tracked in `<module>/api/*.api` and checked in CI.
+
+## Building
+
+JDK 17 and Android SDK 36. Screenshot tests need JDK 21.
 
 ```bash
 ./gradlew :example:assembleRelease
+./gradlew spotlessApply apiCheck :mochi-compose:verifyRoborazziDebug
 ```
 
-提交前跑一下 `./gradlew spotlessApply`，CI 会检查格式。示例 app 没配签名时用 debug key 签名，可以直接装。
+See [CONTRIBUTING.md](CONTRIBUTING.md) before sending changes.
 
-## 赞助
+## Star history
 
-Mochi 是我一个人业余时间在做的。如果它帮到了你，可以在 [爱发电](https://afdian.com/a/feice) 请我喝杯奶茶，钱会花在测试机和继续打磨上。下面这些人赞助过，名单每天自动更新：
+<a href="https://star-history.com/#feice11/mochi-compose&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=feice11/mochi-compose&type=Date&theme=dark">
+    <img alt="Star history chart" src="https://api.star-history.com/svg?repos=feice11/mochi-compose&type=Date" width="600">
+  </picture>
+</a>
 
-<a href="https://afdian.com/a/feice"><img src="docs/assets/sponsor-zh.svg" alt="在爱发电支持 Mochi" height="56"></a>
+## Sponsors
 
+Mochi is maintained by one person in spare time. If it saves you work, you can support it on [afdian](https://afdian.com/a/feice). Sponsors are listed below and updated daily.
+
+<a href="https://afdian.com/a/feice"><img src="docs/assets/sponsor-en.svg" alt="Sponsor Mochi on afdian" height="68"></a>
 
 <!-- sponsors:start -->
 <table>
@@ -167,17 +137,24 @@ Mochi 是我一个人业余时间在做的。如果它帮到了你，可以在 [
     <td align="center"><img src="https://pic1.afdiancdn.com/user/5bd4b31acb1111f1a76f5254001e7c00/avatar/8a418c5d7086900eee258a1f2127257b_w1080_h810_s795.jpeg?imageView2/1/w/120/h/120" width="64" height="64" alt="Cremy_2449"><br><sub>Cremy_2449</sub></td>
     <td align="center"><img src="https://pic1.afdiancdn.com/default/avatar/avatar-purple.png?imageView2/1/" width="64" height="64" alt="爱发电用户_19bf3"><br><sub>爱发电用户_19bf3</sub></td>
     <td align="center"><img src="https://pic1.afdiancdn.com/default/avatar/avatar-purple.png?imageView2/1/w/120/h/120" width="64" height="64" alt="蔡徐坤"><br><sub>蔡徐坤</sub></td>
+    <td align="center"><img src="https://pic1.afdiancdn.com/user/fff9d61edead11f186265254001e7c00/avatar/4d7b5a7348bd952dcca05c823b940a5d_w1254_h1254_s1138.png?imageView2/1/w/120/h/120" width="64" height="64" alt="zitong"><br><sub>zitong</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="https://pic1.afdiancdn.com/user/1196f4a204ce11ec8d8352540025c377/avatar/2f8aa601052af3bffa965295ee9b8e3e_w853_h853_s31.jpg?imageView2/1/w/120/h/120" width="64" height="64" alt="小蜂-MCsmallbee"><br><sub>小蜂-MCsmallbee</sub></td>
+    <td align="center"><img src="https://pic1.afdiancdn.com/user/cf3db9307fd911ef9dad52540025c377/avatar/b466f6da7c8e05cdd04f54186f320d9c_w1254_h1254_s1206.png?imageView2/1/w/120/h/120" width="64" height="64" alt="洛茜不嘻嘻"><br><sub>洛茜不嘻嘻</sub></td>
+    <td align="center"><img src="https://pic1.afdiancdn.com/default/avatar/avatar-yellow.png?imageView2/1/w/120/h/120" width="64" height="64" alt="爱发电用户_wtBf"><br><sub>爱发电用户_wtBf</sub></td>
   </tr>
 </table>
 <!-- sponsors:end -->
 
-## 致谢
+## Credits
 
-- 形状用的是 [Kyant0/Capsule](https://github.com/Kyant0/Capsule)。
-- 计数器的滚轮动画来自 [Bear](https://github.com/mif9499)。
-- 工程规范参考了 [miuix](https://github.com/compose-miuix-ui/miuix)。
-- `mochi-icons` 模块和示例 app 的图标来自 [Ionicons](https://ionic.io/ionicons)（MIT）。
+- [Kyant0/Capsule](https://github.com/Kyant0/Capsule) for continuous-corner shapes
+- [liquid.refract.im](https://liquid.refract.im/launch/), the WebGL glass the liquid glass renderer is ported from (used with permission)
+- [Bear](https://github.com/mif9499) for the counter's rolling digits
+- [miuix](https://github.com/compose-miuix-ui/miuix) for project conventions
+- [Ionicons](https://ionic.io/ionicons) (MIT) for `mochi-icons`
 
-## 许可
+## License
 
-[Apache License 2.0](LICENSE)。第三方代码和资源的声明见 [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.md)。
+[Apache License 2.0](LICENSE). Third-party notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

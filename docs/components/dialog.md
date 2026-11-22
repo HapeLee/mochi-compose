@@ -29,7 +29,7 @@ MochiDialog(
 MochiDialog(
     visible = show,
     onDismissRequest = { show = false },
-    title = "Turn on liquid glass?",
+    title = "Turn on glass?",
     message = "Every frame needs extra rendering and uses more power.",
     icon = { MochiIonicon("warning", tint = MochiTheme.colorScheme.error, size = 44.dp) },
     actions = persistentListOf(
@@ -41,14 +41,14 @@ MochiDialog(
 
 A setting that only needs consent (power, data use) is confirmed with a plain tap; keep `holdToConfirm` for irreversible destructive actions.
 
-## Glow and deformation
+## Press and slide to select
 
-Same as the tab bar: a pressed button grows, glows and follows the finger, and two side-by-side buttons join with a metaball neck; the whole card (shadow, text and buttons included) moves with the finger and stretches slightly toward it, and its rim catches the button's ambient light. The card doesn't clip, so a pressed button can grow past its edge a little, feeling the same as buttons elsewhere.
+After pressing any button, the finger can slide between buttons, vertically (or horizontally when they sit side by side): the button under the finger lights up, and haptics match the selection list: a light tick on press and on every new button, plus a confirm tap when lifting the finger selects it; lifting outside the button area does nothing. Buttons only grow slightly and glow under the fingertip; they don't stretch or move with the finger, side-by-side buttons don't join with a metaball neck, and the card no longer deforms with the finger. Hold-to-confirm buttons (`holdToConfirm`) don't take part in sliding and keep their own hold gesture.
 
 ## Dismissing
 
 - Tapping any button runs its `onClick`, then calls `onDismissRequest`
-- Back key / back gesture dismiss it, with **predictive back**: while dragging, the card shrinks (down to 0.9) and shifts toward the gesture side, and the dim lightens; release to dismiss, cancel to spring back
+- Back key / back gesture dismiss it, with predictive back: while dragging, the card shrinks (down to 0.9) and shifts toward the gesture side, and the dim lightens; release to dismiss, cancel to spring back
 - Tapping outside does nothing by default (like iOS alerts); turn it on with `dismissOnOutsideTap = true`
 - `dismissOnBack = false`: the back gesture only shrinks the card and springs it back on release, without dismissing; pair it with a hold button below so the notice is actually read
 - `MochiDialogAction(..., holdToConfirm = true)`: the button only fires when held ([`MochiHoldButton`](toolbar.md)); a layer fills from left to right while held, and it runs and dismisses once full; letting go early rolls it back. Colors still follow the role
