@@ -75,6 +75,7 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import ui.feice.mochi.anim.MochiMotionTokens
@@ -107,7 +108,6 @@ import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.utils.MochiHapticProfile
 import ui.feice.mochi.utils.lerp
 import ui.feice.mochi.utils.rememberMochiHaptics
-
 
 @Composable
 public fun rememberMochiSheetState(
@@ -291,7 +291,8 @@ public fun MochiSheet(
                         awaitFrameSettle(framePeriod)
                     }
                     if (MochiSheetDetent.FitContent in state.detents &&
-                        state.initial == MochiSheetDetent.FitContent) {
+                        state.initial == MochiSheetDetent.FitContent
+                    ) {
                         // FitContent 的停靠点由内容测量决定，等首帧布局回写后再弹出。
                         snapshotFlow { state.fitHeight }.first { it > 0f }
                         // 列表、图片等内容常在弹出后才加载完。持续跟随内容高度更新动画目标，
@@ -614,7 +615,6 @@ public fun MochiSheet(
 
 /** 预测性返回拖到底时面板缩小的比例 */
 private const val BackShrink = 0.1f
-
 
 /** 半屏时面板离屏幕边的距离 */
 private val FloatInset: Dp = 8.dp

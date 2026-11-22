@@ -68,15 +68,17 @@ public fun MochiDropdownMenu(
     val anchorOnScreen = remember(anchorBounds, windowOrigin) { anchorBounds.onScreen(windowOrigin) }
     // 弹出层之外只有选项列表，换玻璃菜单的排版和按钮版一致
     val liquid = liquidMenu()
+    val dark = MochiTheme.colorScheme.isDark
+    val onSurface = MochiTheme.colorScheme.onSurface
     val necked = anchorColor.isSpecified
     val anchorColors = remember(colors, anchorColor) {
         if (necked) colors.copy(buttonColor = anchorColor) else colors
     }
-    val style = remember(anchorColors, behavior, physics, menuWidth, anchorCornerRadius, liquid) {
+    val style = remember(anchorColors, behavior, physics, menuWidth, anchorCornerRadius, liquid, dark, onSurface) {
         mochiStyle(anchorColors, behavior, physics, menuWidth)
             .copy(buttonCornerRadius = anchorCornerRadius)
             // 玻璃菜单的排版默认是「按钮整个变成面板」；锚点归调用方时只有调用方要包裹才包裹
-            .let { if (liquid) it.liquid(cover = behavior.openMode == MochiOpenMode.Cover) else it }
+            .let { if (liquid) it.liquid(cover = behavior.openMode == MochiOpenMode.Cover, dark, onSurface) else it }
     }
     val menuMotion = liquidMotion(liquid, motion)
     val engine = rememberMochiEngine(

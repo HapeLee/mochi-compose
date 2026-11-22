@@ -4,10 +4,12 @@
 package ui.feice.mochi.demo.pages
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -49,6 +51,7 @@ import ui.feice.mochi.basic.MochiOpenMode
 import ui.feice.mochi.basic.MochiPressStyle
 import ui.feice.mochi.basic.MochiToastHost
 import ui.feice.mochi.basic.MochiTrigger
+import ui.feice.mochi.basic.Text
 import ui.feice.mochi.basic.rememberMochiToastState
 import ui.feice.mochi.demo.catalog.CatalogEntry
 import ui.feice.mochi.demo.common.Chevron
@@ -83,9 +86,6 @@ fun DropdownPage(entry: CatalogEntry, modifier: Modifier = Modifier) {
     var pressStyle by remember { mutableStateOf(MochiPressStyle.Grow) }
     var longList by rememberSaveable { mutableStateOf(false) }
     var pinned by rememberSaveable { mutableStateOf(false) }
-    var layout by remember { mutableStateOf(MochiItemLayout.Material) }
-    var haptic by remember { mutableStateOf(MochiHapticProfile.IosLike) }
-    var rubberMax by rememberSaveable { mutableFloatStateOf(72f) }
     // 选了一项：顶部弹一条提示（库里的 MochiToast，不用 Material 的 Snackbar）
     val toast = rememberMochiToastState()
 
@@ -245,7 +245,6 @@ fun DropdownPage(entry: CatalogEntry, modifier: Modifier = Modifier) {
                             items = persistentListOf(MochiItem("移到顶部"), MochiItem("移到底部")),
                             onItemClick = { toast.show(listOf("已移到顶部", "已移到底部")[it]) },
                             behavior = behavior(MochiOpenMode.Detach),
-                            physics = physics,
                             motion = motion,
                         )
                     }

@@ -558,8 +558,12 @@ public final class ui/feice/mochi/basic/MochiDropdownDefaults {
 }
 
 public final class ui/feice/mochi/basic/MochiDropdownKt {
-	public static final fun MochiDropdown-6hSiNTA (ZLkotlin/jvm/functions/Function1;Lkotlinx/collections/immutable/ImmutableList;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;ZILui/feice/mochi/basic/MochiDropdownColors;Lui/feice/mochi/basic/MochiDropdownBehavior;Lui/feice/mochi/basic/MochiDropdownPhysics;Lui/feice/mochi/anim/MochiMotion;FLandroidx/compose/foundation/layout/PaddingValues;FFFLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
-	public static final fun MochiIconDropdown-wzuqKr0 (ZLkotlin/jvm/functions/Function1;Lkotlinx/collections/immutable/ImmutableList;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;ZILui/feice/mochi/basic/MochiDropdownColors;Lui/feice/mochi/basic/MochiDropdownBehavior;Lui/feice/mochi/basic/MochiDropdownPhysics;Lui/feice/mochi/anim/MochiMotion;FFLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;III)V
+	public static final fun MochiDropdown-LzIyerw (ZLkotlin/jvm/functions/Function1;Lkotlinx/collections/immutable/ImmutableList;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;ZILui/feice/mochi/basic/MochiDropdownColors;Lui/feice/mochi/basic/MochiDropdownBehavior;Lui/feice/mochi/basic/MochiDropdownPhysics;Lui/feice/mochi/anim/MochiMotion;FLandroidx/compose/foundation/layout/PaddingValues;FFFLkotlin/jvm/functions/Function0;ZLkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
+	public static final fun MochiIconDropdown-gu2oxms (ZLkotlin/jvm/functions/Function1;Lkotlinx/collections/immutable/ImmutableList;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;ZILui/feice/mochi/basic/MochiDropdownColors;Lui/feice/mochi/basic/MochiDropdownBehavior;Lui/feice/mochi/basic/MochiDropdownPhysics;Lui/feice/mochi/anim/MochiMotion;FFLkotlin/jvm/functions/Function0;ZLkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;III)V
+}
+
+public final class ui/feice/mochi/basic/MochiDropdownMenuKt {
+	public static final fun MochiDropdownMenu-oNfcYzE (Landroidx/compose/ui/unit/IntRect;ZLkotlin/jvm/functions/Function1;Lkotlinx/collections/immutable/ImmutableList;Lkotlin/jvm/functions/Function1;ILui/feice/mochi/basic/MochiDropdownColors;Lui/feice/mochi/basic/MochiDropdownBehavior;Lui/feice/mochi/basic/MochiDropdownPhysics;Lui/feice/mochi/anim/MochiMotion;FFJZLkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;III)V
 }
 
 public final class ui/feice/mochi/basic/MochiDropdownPhysics {
@@ -687,10 +691,16 @@ public final class ui/feice/mochi/basic/MochiIntensitySliderKt {
 
 public final class ui/feice/mochi/basic/MochiItem {
 	public static final field $stable I
-	public fun <init> (Ljava/lang/String;ZLkotlin/jvm/functions/Function3;)V
-	public synthetic fun <init> (Ljava/lang/String;ZLkotlin/jvm/functions/Function3;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;ZLkotlin/jvm/functions/Function3;Ljava/lang/String;ZLjava/lang/Boolean;ZLjava/lang/String;Lkotlinx/collections/immutable/ImmutableList;)V
+	public synthetic fun <init> (Ljava/lang/String;ZLkotlin/jvm/functions/Function3;Ljava/lang/String;ZLjava/lang/Boolean;ZLjava/lang/String;Lkotlinx/collections/immutable/ImmutableList;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getChecked ()Ljava/lang/Boolean;
+	public final fun getChildren ()Lkotlinx/collections/immutable/ImmutableList;
 	public final fun getDestructive ()Z
+	public final fun getDividerBefore ()Z
+	public final fun getEnabled ()Z
+	public final fun getGroupTitleBefore ()Ljava/lang/String;
 	public final fun getIcon ()Lkotlin/jvm/functions/Function3;
+	public final fun getId ()Ljava/lang/String;
 	public final fun getLabel ()Ljava/lang/String;
 }
 
@@ -784,6 +794,7 @@ public final class ui/feice/mochi/basic/MochiPopoverDefaults {
 public final class ui/feice/mochi/basic/MochiPopoverKt {
 	public static final fun MochiPopoverBox-Q-V5W_A (ZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/ui/Modifier;FLui/feice/mochi/basic/MochiAlign;ZZFLandroidx/compose/foundation/layout/PaddingValues;Lui/feice/mochi/basic/MochiPopoverColors;Lui/feice/mochi/anim/MochiMotion;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;III)V
 	public static final fun MochiPopoverButton-Awcxbgs (ZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/ui/Modifier;ZFLandroidx/compose/foundation/layout/PaddingValues;Lui/feice/mochi/basic/MochiDropdownColors;Lui/feice/mochi/basic/MochiDropdownBehavior;Lui/feice/mochi/basic/MochiDropdownPhysics;Lui/feice/mochi/anim/MochiMotion;Landroidx/compose/foundation/layout/PaddingValues;FLkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
+	public static final fun getLocalMochiDismiss ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 }
 
 public final class ui/feice/mochi/basic/MochiPressStyle : java/lang/Enum {
@@ -944,6 +955,7 @@ public final class ui/feice/mochi/basic/MochiSelectFrameKt {
 }
 
 public final class ui/feice/mochi/basic/MochiSheetDetent : java/lang/Enum {
+	public static final field FitContent Lui/feice/mochi/basic/MochiSheetDetent;
 	public static final field Large Lui/feice/mochi/basic/MochiSheetDetent;
 	public static final field Medium Lui/feice/mochi/basic/MochiSheetDetent;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
@@ -1578,6 +1590,20 @@ public final class ui/feice/mochi/effect/glow/MochiGlowDefaults {
 	public final fun getSurfaceRadius-D9Ej5fM ()F
 	public final fun radius-TmRCtEA (JLandroidx/compose/ui/unit/Density;)F
 	public final fun spec-Iv8Zu3U (JLandroidx/compose/runtime/Composer;II)Lui/feice/mochi/effect/glow/MochiGlowSpec;
+}
+
+public final class ui/feice/mochi/effect/glow/MochiGlowIndication : androidx/compose/foundation/IndicationNodeFactory {
+	public static final field $stable I
+	public fun <init> (Lui/feice/mochi/effect/glow/MochiGlowSpec;)V
+	public final fun component1 ()Lui/feice/mochi/effect/glow/MochiGlowSpec;
+	public final fun copy (Lui/feice/mochi/effect/glow/MochiGlowSpec;)Lui/feice/mochi/effect/glow/MochiGlowIndication;
+	public static synthetic fun copy$default (Lui/feice/mochi/effect/glow/MochiGlowIndication;Lui/feice/mochi/effect/glow/MochiGlowSpec;ILjava/lang/Object;)Lui/feice/mochi/effect/glow/MochiGlowIndication;
+	public fun create (Landroidx/compose/foundation/interaction/InteractionSource;)Landroidx/compose/ui/node/DelegatableNode;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getSpec ()Lui/feice/mochi/effect/glow/MochiGlowSpec;
+	public fun hashCode ()I
+	public fun rememberUpdatedInstance (Landroidx/compose/foundation/interaction/InteractionSource;Landroidx/compose/runtime/Composer;I)Landroidx/compose/foundation/IndicationInstance;
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class ui/feice/mochi/effect/glow/MochiGlowKt {

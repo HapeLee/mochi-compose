@@ -17,11 +17,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -30,6 +32,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -39,12 +42,15 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawOutline
@@ -55,12 +61,18 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
@@ -95,12 +107,15 @@ import ui.feice.mochi.effect.glow.MochiGlowState
 import ui.feice.mochi.effect.mask.MochiFadeEdge
 import ui.feice.mochi.effect.mask.MochiFadeEdges
 import ui.feice.mochi.effect.mask.mochiFadeMask
+import ui.feice.mochi.effect.metaball.MochiBlob
 import ui.feice.mochi.effect.metaball.MochiMetaballColors
+import ui.feice.mochi.effect.metaball.MochiMetaballFrame
 import ui.feice.mochi.effect.metaball.drawMochiMetaball
 import ui.feice.mochi.effect.metaball.rememberMochiMetaballRenderer
 import ui.feice.mochi.gesture.MochiCallbacks
 import ui.feice.mochi.gesture.MochiController
 import ui.feice.mochi.gesture.mochiButtonGesture
+import ui.feice.mochi.shape.G2PathCache
 import ui.feice.mochi.shape.G2RectClipShape
 import ui.feice.mochi.theme.LocalContentColor
 import ui.feice.mochi.theme.MochiTheme
@@ -108,6 +123,9 @@ import ui.feice.mochi.theme.lerp
 import ui.feice.mochi.utils.lerp
 import ui.feice.mochi.utils.smoothstep
 import ui.feice.mochi.utils.windowOriginOnScreen
+
+/** 子菜单返回条的高度（‹ + 父项标题，占的是菜单自己的 header 位） */
+private val SubmenuHeaderHeight = 40.dp
 
 // ───────────────────────── 浮层 ─────────────────────────
 
@@ -590,34 +608,35 @@ internal fun MochiOverlay(
         // 按钮归调用方时（[MochiDropdownMenu]）这里什么都不画，浮层只画面板
         val clone = buttonContent
         if (clone != null) {
-        with(density) {
-            Row(
-                Modifier
-                    .offset { button.topLeft.round() }
-                    .size(button.width.toDp(), button.height.toDp())
-                    .mochiButtonGesture(trigger, controller, { button.topLeft + o }, callbacks)
-                    .graphicsLayer {
-                        val f = frame()
-                        val m = morphFrame()
-                        if (m != null) {
-                            // 按钮内容缩进水滴里：跟着水滴走、缩放，托盘长起来时在磨砂下淡掉
-                            translationX = m.droplet.center.x - button.center.x
-                            translationY = m.droplet.center.y - button.center.y
-                            scaleX = m.droplet.width / button.width.coerceAtLeast(1f)
-                            scaleY = m.droplet.height / button.height.coerceAtLeast(1f)
-                            alpha = if (mergeGroup != null) 0f else m.glyphAlpha
-                            renderEffect = morphBlur(m.glyphBlur * dens)
-                            return@graphicsLayer
-                        }
-                        scaleX = f.scale
-                        scaleY = f.scale
-                        // 从按钮组里脱出来时这一格的图标跟着组画（见上），克隆只留手势
-                        alpha = if (mergeGroup != null) {
-                            0f
-                        } else if (cover) {
-                            1f - smoothstep(0f, 0.25f, progress.value)
-                        } else {
-                            1f
+            with(density) {
+                Row(
+                    Modifier
+                        .offset { button.topLeft.round() }
+                        .size(button.width.toDp(), button.height.toDp())
+                        .mochiButtonGesture(trigger, controller, { button.topLeft + o }, callbacks)
+                        .graphicsLayer {
+                            val f = frame()
+                            val m = morphFrame()
+                            if (m != null) {
+                                // 按钮内容缩进水滴里：跟着水滴走、缩放，托盘长起来时在磨砂下淡掉
+                                translationX = m.droplet.center.x - button.center.x
+                                translationY = m.droplet.center.y - button.center.y
+                                scaleX = m.droplet.width / button.width.coerceAtLeast(1f)
+                                scaleY = m.droplet.height / button.height.coerceAtLeast(1f)
+                                alpha = if (mergeGroup != null) 0f else m.glyphAlpha
+                                renderEffect = morphBlur(m.glyphBlur * dens)
+                                return@graphicsLayer
+                            }
+                            scaleX = f.scale
+                            scaleY = f.scale
+                            // 从按钮组里脱出来时这一格的图标跟着组画（见上），克隆只留手势
+                            alpha = if (mergeGroup != null) {
+                                0f
+                            } else if (cover) {
+                                1f - smoothstep(0f, 0.25f, progress.value)
+                            } else {
+                                1f
+                            }
                         }
                         .padding(buttonPadding),
                     horizontalArrangement = Arrangement.Center,
@@ -760,8 +779,8 @@ internal fun MochiOverlay(
                             ),
                     ) {
                         if (content != null) {
-                            PanelContent(content, contentPadding, { contentHeight = it }, innerFrame, target, innerEffects, pivot) {
-                                callbacks.close()
+                            CompositionLocalProvider(LocalMochiDismiss provides { callbacks.close() }) {
+                                PanelContent(content, contentPadding, { contentHeight = it }, innerFrame, target, innerEffects, pivot)
                             }
                             return@Box
                         }
@@ -917,153 +936,6 @@ internal fun MochiOverlay(
     }
 }
 
-/**
- * 弹出层（内容模式）的面板内容：按自然高度测量（放不下时可以滚），显影和菜单项一样跟着面板走。
- * 点按交给内容自己；没被内容接住的按压由外层面板手势接住（面板发光、不算点外面）。
- */
-@Composable
-private fun PanelContent(
-    body: @Composable ColumnScope.() -> Unit,
-    contentPadding: PaddingValues,
-    onHeight: (Float) -> Unit,
-    frame: () -> DropdownFrame,
-    target: Rect,
-    effects: () -> Float,
-    pivot: TransformOrigin,
-    dismiss: () -> Unit,
-) {
-    CompositionLocalProvider(LocalMochiDismiss provides dismiss) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .onSizeChanged { onHeight(it.height.toFloat()) }
-                .padding(contentPadding)
-                .graphicsLayer {
-                    val f = frame()
-                    val ev = effects().coerceIn(0f, 1f)
-                    alpha = ev
-                    val s = 0.94f + 0.06f * ev
-                    scaleX = s
-                    scaleY = s
-                    transformOrigin = pivot
-                    translationX = f.panel.center.x - target.center.x
-                    translationY = f.panel.center.y - target.center.y
-                },
-            content = body,
-        )
-    }
-}
-
-/** 标题（操作确认的说明）左右离面板内边的距离 */
-private val HeaderPadding = 12.dp
-private val HeaderTop = 8.dp
-private val HeaderBottom = 6.dp
-
-/** 菜单上下边渐隐的长度 */
-private val MenuFadeExtent = 20.dp
-
-/** 子菜单返回条的高度（‹ + 父项标题，占的是菜单自己的 header 位） */
-private val SubmenuHeaderHeight = 40.dp
-
-/** 自动滚动速度：手指贴边一个选项高时每秒滚过几个选项 */
-private const val AutoScrollSpeed = 6f
-
-/** 玻璃的透明度：按钮的纯色在展开头 1/4 换成玻璃（Mochi 的衔接；iOS 的按钮本来就是玻璃） */
-private fun glassAlpha(p: Float): Float = (4f * p).coerceIn(0f, 1f)
-
-/** 内容图层套上 [MenuLens]：按当前面板中心放大，位移和模糊的范围换算回放大前的坐标 */
-private fun Modifier.menuLens(lens: MenuLens, frame: () -> DropdownFrame, target: Rect, density: Density): Modifier = graphicsLayer {
-    val f = frame()
-    val s = lens.scale(density, target.height)
-    val c = f.panel.center
-    scaleX = s
-    scaleY = s
-    transformOrigin = TransformOrigin(c.x / size.width, c.y / size.height)
-    val panel = Rect(
-        c.x + (f.panel.left - c.x) / s,
-        c.y + (f.panel.top - c.y) / s,
-        c.x + (f.panel.right - c.x) / s,
-        c.y + (f.panel.bottom - c.y) / s,
-    )
-    renderEffect = lens.effect(density, panel, f.panelRadius, s)
-}
-
-/**
- * iOS 玻璃菜单的面板玻璃：按当前面板（[frame]）的位置、大小、圆角排版（layout 阶段读，不重组），
- * 从按钮的胶囊连续变成面板，不缩放。
- * 给了 [group]（按钮组当前的位置，null = 这会儿没有组）时，玻璃按面板和组的外包框排版，画成两块的光滑并集（半径 [smooth]，px），组按胶囊算
- */
-@Composable
-private fun LiquidPanelGlass(
-    glass: GlassFill,
-    frame: () -> DropdownFrame,
-    corner: Dp,
-    group: (() -> Rect?)?,
-    smooth: () -> Float,
-    alpha: () -> Float,
-) {
-    // 排版的矩形：没有组时是面板；有组时是外包框，按整像素往外取（并集的坐标从它的左上角量），再留出光滑并集往外鼓的量（最多半径的 1/4）
-    fun bounds(): Rect {
-        val p = frame().panel
-        val g = group?.invoke() ?: return p
-        val m = smooth() / 4f + 2f
-        return Rect(
-            floor(min(p.left, g.left) - m),
-            floor(min(p.top, g.top) - m),
-            ceil(max(p.right, g.right) + m),
-            ceil(max(p.bottom, g.bottom) + m),
-        )
-    }
-    GlassSurface(
-        glass,
-        corner,
-        null,
-        Modifier
-            .fillMaxSize()
-            .layout { measurable, constraints ->
-                val r = bounds()
-                val placeable = measurable.measure(
-                    Constraints.fixed(r.width.roundToInt().coerceAtLeast(1), r.height.roundToInt().coerceAtLeast(1)),
-                )
-                layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(r.left.roundToInt(), r.top.roundToInt()) }
-            },
-        alpha = alpha,
-        cornerRadiusPx = { frame().panelRadius },
-        merge = group?.let { g ->
-            {
-                val gr = g()
-                if (gr == null) {
-                    null
-                } else {
-                    val o = bounds().topLeft
-                    GlassMerge(frame().panel.translate(-o), gr.translate(-o), gr.height / 2f, smooth())
-                }
-            }
-        },
-    )
-}
-
-/**
- * 菜单面板的玻璃：按展开后的面板（[target]）排版一次，开合、过冲、橡皮筋时用平移和绕中心缩放跟着当前面板（[frame]）走，
- * 背景不跟着缩放。圆角取展开后的 [corner]
- */
-@Composable
-internal fun BoxScope.PanelGlass(glass: GlassFill, target: Rect, frame: () -> DropdownFrame, corner: Dp, alpha: () -> Float) {
-    GlassSurface(
-        glass,
-        corner,
-        null,
-        Modifier.matchParentSize().graphicsLayer {
-            val f = frame()
-            translationX = f.panel.center.x - target.center.x
-            translationY = f.panel.center.y - target.center.y
-        },
-        scaleX = { frame().panel.width / target.width.coerceAtLeast(1f) },
-        scaleY = { frame().panel.height / target.height.coerceAtLeast(1f) },
-        alpha = alpha,
-    )
-
 /** FlClash 的模糊是 sigma（px）：换成 RenderEffect 的半径（sigma = 0.57735·r + 0.5），太小就不模糊 */
 internal fun morphBlur(sigma: Float): androidx.compose.ui.graphics.RenderEffect? {
     if (sigma < 0.6f || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) return null
@@ -1072,9 +944,7 @@ internal fun morphBlur(sigma: Float): androidx.compose.ui.graphics.RenderEffect?
 }
 
 /** 以中心为原点缩放（真按钮 graphicsLayer 的 scale 默认绕中心） */
-private fun Rect.scaledAround(s: Float): Rect = if (s ==
-    1f
-) {
+private fun Rect.scaledAround(s: Float): Rect = if (s == 1f) {
     this
 } else {
     Rect(center.x - width * s / 2f, center.y - height * s / 2f, center.x + width * s / 2f, center.y + height * s / 2f)
