@@ -18,6 +18,8 @@ import ui.feice.mochi.anim.MochiMotion
 import ui.feice.mochi.basic.menu.Overlay
 import ui.feice.mochi.basic.menu.onScreen
 import ui.feice.mochi.basic.menu.rememberMochiEngine
+import ui.feice.mochi.effect.glass.GlassRole
+import ui.feice.mochi.effect.glass.glassOn
 import ui.feice.mochi.shape.continuityFor
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.utils.windowOriginOnScreen
@@ -67,7 +69,7 @@ public fun MochiDropdownMenu(
     val windowOrigin = remember(view) { view.windowOriginOnScreen() }
     val anchorOnScreen = remember(anchorBounds, windowOrigin) { anchorBounds.onScreen(windowOrigin) }
     // 弹出层之外只有选项列表，换玻璃菜单的排版和按钮版一致
-    val liquid = liquidMenu()
+    val liquid = glassOn(GlassRole.Menu) && menuBackdropSource(MochiTrigger.Press) != null
     val dark = MochiTheme.colorScheme.isDark
     val onSurface = MochiTheme.colorScheme.onSurface
     val necked = anchorColor.isSpecified
@@ -97,7 +99,7 @@ public fun MochiDropdownMenu(
         ContinuousRoundedRectangle(style.buttonCornerRadius, continuityFor(style.g2Smoothing))
     }
     engine.Overlay(
-        anchorOnScreen = anchorOnScreen,
+        anchorOnScreen = { anchorOnScreen },
         // 没有库按钮，也就没有按钮手势；trigger 在浮层里只给克隆按钮用
         trigger = MochiTrigger.Press,
         items = items,
@@ -105,6 +107,7 @@ public fun MochiDropdownMenu(
         motion = menuMotion,
         anchorShape = anchorShape,
         anchorPadding = PaddingValues(0.dp),
+        matchAnchorWidth = false,
         singleBlob = !necked,
     )
 }

@@ -9,10 +9,9 @@ import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import ui.feice.mochi.basic.menu.menuLayer
+import ui.feice.mochi.basic.menu.legacySubmenu
 import ui.feice.mochi.gesture.MochiController
 
 /** 菜单项的新参数只加能力、不动几何：禁用项仍占一行，只是不高亮、不提交 */
@@ -73,14 +72,15 @@ class MochiMenuItemsTest {
         val grandChild = MochiItem("三级", id = "c-c")
         val child = MochiItem("复制", id = "c", children = persistentListOf(grandChild))
         val parent = MochiItem("分享", id = "p", children = persistentListOf(child))
-        val plain = MochiItem("删除", id = "d")
-        val items = persistentListOf(parent, plain)
-
-        assertSame(items, menuLayer(items, -1))
-        assertSame(parent.children, menuLayer(items, 0))
-        // 子项自带的 children 不再展开（这里传的是顶层下标，子项里的下标没有意义）
-        assertEquals(listOf(child), menuLayer(items, 0))
-        assertSame(items, menuLayer(items, 5))
+        val selected = mutableListOf<Int>()
+        val submenu = requireNotNull(parent.legacySubmenu { selected.add(it) })
+        val adapted = submenu.single()
+        assertEquals(child.id, adapted.id)
+        assertEquals(child.label, adapted.label)
+        assertTrue(adapted.children.isEmpty())
+        adapted.onClick?.invoke()
+        assertEquals(listOf(0), selected)
+        assertNull(MochiItem("删除").legacySubmenu {})
     }
 
     private fun controller(items: Int, enabled: (Int) -> Boolean) = MochiController().apply {
@@ -90,7 +90,7 @@ class MochiMenuItemsTest {
         headerPx = 0f
         panelOnScreen = Rect(0f, 0f, 300f, items * ItemHeightPx)
         contentReady = { true }
-        isEnabled = enabled
+        isItemEnabled = enabled
     }
 
     private companion object {

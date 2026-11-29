@@ -5,6 +5,7 @@ package ui.feice.mochi.basic
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -21,10 +22,7 @@ public enum class MochiSheetDetent {
     /** 全屏：贴边铺满到状态栏下面，后面的页面缩小退后 */
     Large,
 
-    /**
-     * 内容高度：面板贴合内容，留边与 [Medium] 一致；内容超过可用高度时停在 [Large] 的位置并让内容滚动。
-     * 只停这一档时面板不可上拉；与 [Large] 组合时可从内容高度拉向全屏。
-     */
+    /** 贴合内容高度，最高停在 [Large] 的位置。超出的内容可滚动。 */
     FitContent,
 }
 
@@ -44,14 +42,49 @@ public class MochiSheetState internal constructor(internal val detents: List<Moc
     internal var dragging by mutableStateOf(false)
     internal var predictingBack by mutableStateOf(false)
     internal var bottomFilled by mutableStateOf(false)
+    private var animatingCount by mutableIntStateOf(0)
+
+    private val inMotionState = derivedStateOf {
+        animatingCount > 0 || dragging || predictingBack || top.isRunning
+    }
+
+    /** 面板是否处于动画 / 拖拽 / 预测返回运动中（包括 animateToSteady 和首帧回稳阶段） */
+    internal val inMotion: Boolean
+        get() = inMotionState.value
+
+    private val inTransitionState = derivedStateOf {
+        if (inMotion) return@derivedStateOf true
+        val l = largeness
+        l > 0.001f && l < 0.999f
+    }
+
+    /** 面板是否处于运动或 Medium ↔ Large 中间过渡态（用于降采样、硬件圆角快路径与背景冻结） */
+    internal val inTransition: Boolean
+        get() = inTransitionState.value
+
+    internal fun beginAnimating() {
+        animatingCount++
+    }
+
+    internal fun endAnimating() {
+        if (animatingCount > 0) animatingCount--
+    }
+
+    internal fun resetAnimating() {
+        animatingCount = 0
+    }
 
     /** 往下甩关闭时松手的速度（px/s，state.top 的单位，向下为正），交给收起动画后清零 */
     internal var releaseVelocity = 0f
+
+    /** 往下甩关闭时同步记录的松手位置，由关闭分支在同协程内对齐，避免异步 snapTo 竞态 */
+    internal var pendingCloseTop = Float.NaN
+
+    /** 关闭途中异常离开组合时标记需重置顶部位置，避免下次重开从半空闪现 */
+    internal var pendingResetTop = false
     internal var height by mutableFloatStateOf(0f)
     internal var width by mutableIntStateOf(0)
-    internal var largeTop = 0f
-
-    /** [MochiSheetDetent.FitContent] 的可见高度（含底部悬浮边距与导航安全区），由内容测量回写 */
+    internal var largeTop by mutableFloatStateOf(0f)
     internal var fitHeight by mutableFloatStateOf(0f)
 
     /** 屏幕的物理圆角（px），后面页面退后时按它裁 */
@@ -59,14 +92,11 @@ public class MochiSheetState internal constructor(internal val detents: List<Moc
     internal var fallbackCorner = 0f
     internal var statusTop = 0f
 
-    internal val mediumTop: Float get() = height * 0.5f
+    internal val mediumTop: Float get() = maxOf(height * 0.5f, largeTop)
+    internal val hasFloatingDetent: Boolean get() = detents.any { it != MochiSheetDetent.Large }
 
     internal val fitTop: Float
-        get() {
-            // 首帧窗口高度还没回写时 largeTop 可能大于 height，coerceIn 的空范围会抛异常。
-            if (height <= largeTop) return height
-            return (height - fitHeight).coerceIn(largeTop, height)
-        }
+        get() = if (height <= largeTop) height else (height - fitHeight).coerceIn(largeTop, height)
 
     internal fun topOf(d: MochiSheetDetent): Float = when (d) {
         MochiSheetDetent.Large -> largeTop
@@ -83,20 +113,23 @@ public class MochiSheetState internal constructor(internal val detents: List<Moc
             return ((height - t) / (height - low).coerceAtLeast(1f)).coerceIn(0f, 1f)
         }
 
+    // 用 derivedStateOf 隔离：半屏开合期间 top >= mediumTop（含死区保护），largeness 恒为 0f，不触发底层页面 mochiSheetBackdrop 重画与背景重录
+    private val largenessState = derivedStateOf {
+        val t = top.value
+        if (t.isNaN() || height <= 0f || MochiSheetDetent.Large !in detents) return@derivedStateOf 0f
+        val floatingTop = when {
+            MochiSheetDetent.Medium in detents -> mediumTop
+            MochiSheetDetent.FitContent in detents -> fitTop
+            else -> return@derivedStateOf presence
+        }
+        if (floatingTop <= largeTop) return@derivedStateOf if (t <= largeTop) 1f else presence
+        if (floatingTop - t <= LargenessDeadZonePx) return@derivedStateOf 0f
+        1f - smoothstep(largeTop, floatingTop, t)
+    }
+
     /** 往全屏那一档走了多少：0 = 半屏或更低，1 = 全屏 */
     internal val largeness: Float
-        get() {
-            val t = top.value
-            if (t.isNaN() || height <= 0f || MochiSheetDetent.Large !in detents) return 0f
-            val lowest = when {
-                MochiSheetDetent.Medium in detents -> mediumTop
-                MochiSheetDetent.FitContent in detents -> fitTop
-                else -> return presence
-            }
-            // 内容撑满全屏时 fitTop 与 largeTop 重合，smoothstep 的分母为 0。
-            if (lowest <= largeTop) return if (t <= largeTop) 1f else presence
-            return 1f - smoothstep(largeTop, lowest, t)
-        }
+        get() = largenessState.value
 
     /** 全屏停稳后保留补底，上拉及回弹不撤回；向下收起或返回才结束。 */
     internal val fillsBottom: Boolean
@@ -106,7 +139,11 @@ public class MochiSheetState internal constructor(internal val detents: List<Moc
     public val isVisible: Boolean get() = requested
 
     public fun show() {
+        dragging = false
+        predictingBack = false
         releaseVelocity = 0f
+        pendingCloseTop = Float.NaN
+        composed = true
         requested = true
     }
 
@@ -115,3 +152,5 @@ public class MochiSheetState internal constructor(internal val detents: List<Moc
         requested = false
     }
 }
+
+private const val LargenessDeadZonePx = 2f

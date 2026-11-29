@@ -4,12 +4,10 @@
 package ui.feice.mochi.demo.pages
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,36 +20,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.PathParser
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.roundToIntRect
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import ui.feice.mochi.anim.MochiMotions
 import ui.feice.mochi.basic.MochiAlign
-import ui.feice.mochi.basic.MochiButton
-import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiDropdown
 import ui.feice.mochi.basic.MochiDropdownBehavior
 import ui.feice.mochi.basic.MochiDropdownDefaults
-import ui.feice.mochi.basic.MochiDropdownMenu
 import ui.feice.mochi.basic.MochiIconDropdown
 import ui.feice.mochi.basic.MochiItem
 import ui.feice.mochi.basic.MochiOpenMode
 import ui.feice.mochi.basic.MochiPressStyle
 import ui.feice.mochi.basic.MochiToastHost
 import ui.feice.mochi.basic.MochiTrigger
-import ui.feice.mochi.basic.Text
 import ui.feice.mochi.basic.rememberMochiToastState
 import ui.feice.mochi.demo.catalog.CatalogEntry
 import ui.feice.mochi.demo.common.Chevron
@@ -66,15 +48,7 @@ import ui.feice.mochi.effect.content.MochiBlurText
 import ui.feice.mochi.theme.LocalContentColor
 import ui.feice.mochi.theme.MochiTheme
 
-/**
- * 选择列表演示：一屏五个场景
- * - 左上 文字胶囊：动画曲线选择（单选，分离模式）
- * - 右上 ⋯ 圆形按钮：操作菜单（包裹模式，带图标、独立勾选「置顶」、分隔线、行内分组小标题和危险项）
- * - 第二行 排序胶囊：自动选择展开方向的单选
- * - 第二行 + FAB：操作菜单
- * - 第三行「按钮归我」：按钮自己画，菜单只拿锚点矩形（`MochiDropdownMenu`，没有库按钮、没有按住滑选）
- * 前四个场景都支持按住直接滑到选项上松手选中。
- */
+/** 选择列表：单选胶囊和操作菜单，分离与包裹两种展开 */
 @Composable
 fun DropdownPage(entry: CatalogEntry, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf<String?>(null) }
@@ -84,9 +58,6 @@ fun DropdownPage(entry: CatalogEntry, modifier: Modifier = Modifier) {
     var trigger by remember { mutableStateOf(MochiTrigger.Press) }
     var forceMode by remember { mutableStateOf<MochiOpenMode?>(null) }
     var pressStyle by remember { mutableStateOf(MochiPressStyle.Grow) }
-    var longList by rememberSaveable { mutableStateOf(false) }
-    var pinned by rememberSaveable { mutableStateOf(false) }
-    // 选了一项：顶部弹一条提示（库里的 MochiToast，不用 Material 的 Snackbar）
     val toast = rememberMochiToastState()
 
     val motion = MochiMotions.all[motionIndex]
@@ -102,6 +73,31 @@ fun DropdownPage(entry: CatalogEntry, modifier: Modifier = Modifier) {
     val curveItems = remember { MochiMotions.all.map { MochiItem(it.name) }.toImmutableList() }
     val sortItems = remember(sorts) { sorts.map { MochiItem(it) }.toImmutableList() }
     val longItems = remember { List(80) { MochiItem("选项 ${it + 1}") }.toImmutableList() }
+    val moreItems = remember(sorts, sortIndex) {
+        persistentListOf(
+            MochiItem("拷贝链接", onClick = { toast.show("已拷贝链接") }, icon = { Glyph(DemoIcons.LINK, it) }),
+            MochiItem("置顶", onClick = { toast.show("已置顶") }, icon = { Glyph(DemoIcons.PIN, it) }),
+            MochiItem("重命名", onClick = { toast.show("进入重命名") }, icon = { Glyph(DemoIcons.EDIT, it) }),
+            MochiItem(
+                "排序",
+                submenu = sorts.mapIndexed { index, title ->
+                    MochiItem(title, checked = sortIndex == index, onClick = {
+                        sortIndex = index
+                        toast.show("按「$title」排序")
+                    })
+                }.toImmutableList(),
+            ),
+            MochiItem("删除", onClick = { toast.show("已移到回收站") }, destructive = true, icon = { Glyph(DemoIcons.TRASH, it) }),
+        )
+    }
+    val fabItems = remember {
+        persistentListOf(
+            MochiItem("新建笔记", icon = { Glyph(DemoIcons.NOTE, it) }),
+            MochiItem("拍照", icon = { Glyph(DemoIcons.CAMERA, it) }),
+            MochiItem("扫描文稿", icon = { Glyph(DemoIcons.SCAN, it) }),
+            MochiItem("录音", icon = { Glyph(DemoIcons.MIC, it) }),
+        )
+    }
 
     DemoPage(entry, modifier) {
         demoItem {
@@ -137,45 +133,8 @@ fun DropdownPage(entry: CatalogEntry, modifier: Modifier = Modifier) {
                         MochiIconDropdown(
                             expanded = open == "more",
                             onExpandedChange = { open = if (it) "more" else null },
-                            items = persistentListOf(
-                                MochiItem("拷贝链接", id = "copy", icon = { Glyph(DemoIcons.LINK, it) }),
-                                // 独立开关：显示勾选圈，和单选菜单的选中态无关
-                                MochiItem("置顶", id = "pin", checked = pinned, icon = { Glyph(DemoIcons.PIN, it) }),
-                                // 行顶分隔线 + 行内分组小标题，都不额外占行高
-                                MochiItem("重命名", id = "rename", dividerBefore = true, icon = { Glyph(DemoIcons.EDIT, it) }),
-                                // 一层子菜单：点这一项换成子菜单那一层，返回条 / 返回键回到顶层
-                                MochiItem(
-                                    "分享",
-                                    id = "share",
-                                    groupTitleBefore = "协作",
-                                    icon = { Glyph(DemoIcons.SHARE, it) },
-                                    children = persistentListOf(
-                                        MochiItem("复制链接", id = "share-copy"),
-                                        MochiItem("导出 PDF", id = "share-pdf"),
-                                    ),
-                                ),
-                                MochiItem("删除", id = "delete", destructive = true, icon = { Glyph(DemoIcons.TRASH, it) }),
-                            ),
-                            onItemClick = {
-                                when (it) {
-                                    1 -> {
-                                        pinned = !pinned
-                                        toast.show(if (pinned) "已置顶" else "已取消置顶")
-                                    }
-
-                                    // 带 children 的项点下去是换层，正常选不到这里
-                                    3 -> Unit
-
-                                    else -> toast.show(
-                                        listOf("已拷贝链接", "", "进入重命名", "", "已移到回收站")[it],
-                                    )
-                                }
-                            },
-                            onChildClick = { parent, child ->
-                                if (parent == 3) {
-                                    toast.show(if (child == 0) "已复制分享链接" else "正在导出 PDF")
-                                }
-                            },
+                            items = moreItems,
+                            onItemClick = {},
                             modifier = Modifier,
                             behavior = behavior(MochiOpenMode.Cover, MochiAlign.End),
                             motion = motion,
@@ -199,19 +158,14 @@ fun DropdownPage(entry: CatalogEntry, modifier: Modifier = Modifier) {
                         ) {
                             MochiBlurText("排序：${sorts[sortIndex]}", style = ts.labelLarge)
                             Spacer(Modifier.width(8.dp))
-                            Chevron(up = open != "sort")
+                            Chevron(up = open == "sort")
                         }
 
                         MochiIconDropdown(
                             expanded = open == "fab",
                             onExpandedChange = { open = if (it) "fab" else null },
-                            items = persistentListOf(
-                                MochiItem("新建笔记", icon = { Glyph(DemoIcons.NOTE, it) }),
-                                MochiItem("拍照", icon = { Glyph(DemoIcons.CAMERA, it) }),
-                                MochiItem("扫描文稿", icon = { Glyph(DemoIcons.SCAN, it) }),
-                                MochiItem("录音", icon = { Glyph(DemoIcons.MIC, it) }),
-                            ),
-                            onItemClick = { toast.show(listOf("新建了一条笔记", "打开相机", "打开文稿扫描", "开始录音")[it]) },
+                            items = fabItems,
+                            onItemClick = { toast.show(FabMessages[it]) },
                             modifier = Modifier,
                             colors = MochiDropdownDefaults.dropdownColors(
                                 buttonColor = cs.primaryContainer,
@@ -221,32 +175,6 @@ fun DropdownPage(entry: CatalogEntry, modifier: Modifier = Modifier) {
                             motion = motion,
                             size = 56.dp,
                         ) { Glyph(DemoIcons.PLUS, LocalContentColor.current, size = 24) }
-                    }
-
-                    // 第三行：按钮完全自己画，菜单只从锚点长出来（MochiDropdownMenu 不渲染按钮）
-                    var anchoredOpen by remember { mutableStateOf(false) }
-                    var anchoredBounds by remember { mutableStateOf(IntRect.Zero) }
-                    Box(
-                        Modifier.onGloballyPositioned {
-                            anchoredBounds = it.boundsInWindow().roundToIntRect()
-                        },
-                    ) {
-                        MochiButton(
-                            onClick = { anchoredOpen = true },
-                            style = MochiButtonStyle.Tonal,
-                            modifier = Modifier.height(40.dp),
-                        ) {
-                            Text("按钮归我", style = ts.labelLarge)
-                        }
-                        MochiDropdownMenu(
-                            anchorBounds = anchoredBounds,
-                            expanded = anchoredOpen,
-                            onExpandedChange = { anchoredOpen = it },
-                            items = persistentListOf(MochiItem("移到顶部"), MochiItem("移到底部")),
-                            onItemClick = { toast.show(listOf("已移到顶部", "已移到底部")[it]) },
-                            behavior = behavior(MochiOpenMode.Detach),
-                            motion = motion,
-                        )
                     }
                 }
             }
@@ -270,14 +198,19 @@ fun DropdownPage(entry: CatalogEntry, modifier: Modifier = Modifier) {
         }
         demoItem {
             DemoSettingsSection("交互") {
-                Toggles("打开方式", listOf("按下即开" to MochiTrigger.Press, "长按开" to MochiTrigger.LongPress), trigger) { trigger = it }
-                Toggles("展开形式", listOf("按场景" to null, "全部分离" to MochiOpenMode.Detach, "全部包裹" to MochiOpenMode.Cover), forceMode) {
+                Toggles("打开方式", TriggerOptions, trigger) { trigger = it }
+                Toggles("展开形式", OpenModeOptions, forceMode) {
                     forceMode = it
                     open = null
                 }
-                Toggles("按压反馈", listOf("放大+发光" to MochiPressStyle.Grow, "缩小" to MochiPressStyle.Shrink), pressStyle) { pressStyle = it }
+                Toggles("按压反馈", PressStyleOptions, pressStyle) { pressStyle = it }
             }
         }
     }
     MochiToastHost(toast)
 }
+
+private val FabMessages = listOf("新建了一条笔记", "打开相机", "打开文稿扫描", "开始录音")
+private val TriggerOptions = listOf("按下即开" to MochiTrigger.Press, "长按开" to MochiTrigger.LongPress)
+private val OpenModeOptions = listOf("按场景" to null, "全部分离" to MochiOpenMode.Detach, "全部包裹" to MochiOpenMode.Cover)
+private val PressStyleOptions = listOf("放大+发光" to MochiPressStyle.Grow, "缩小" to MochiPressStyle.Shrink)

@@ -12,10 +12,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableIntState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -29,6 +29,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -47,13 +49,13 @@ import ui.feice.mochi.basic.MochiOpenMode
 import ui.feice.mochi.basic.MochiPressStyle
 import ui.feice.mochi.basic.MochiStyle
 import ui.feice.mochi.basic.MochiTrigger
+import ui.feice.mochi.basic.PageOrWindowMenuOverlay
 import ui.feice.mochi.effect.glow.MochiGlowDefaults
 import ui.feice.mochi.effect.glow.MochiGlowSpec
 import ui.feice.mochi.effect.glow.MochiGlowState
 import ui.feice.mochi.effect.glow.rememberMochiGlowState
 import ui.feice.mochi.gesture.MochiCallbacks
 import ui.feice.mochi.gesture.MochiController
-import ui.feice.mochi.overlay.InWindowOverlay
 import ui.feice.mochi.utils.MochiHaptics
 
 /**
@@ -66,19 +68,30 @@ import ui.feice.mochi.utils.MochiHaptics
  */
 @Stable
 internal class MochiEngine(
-    val style: MochiStyle,
+    style: MochiStyle,
     val controller: MochiController,
     val progress: Animatable<Float, *>,
     val effects: Animatable<Float, *>,
     val press: Animatable<Float, *>,
     val glow: MochiGlowState,
     val callbacks: MochiCallbacks,
-    val elastic: Float,
-    /** 子菜单层：-1 = 顶层，其余是正在展开子菜单的父项下标 */
-    val submenu: MutableIntState,
+    val submenus: SubmenuStack,
+    val tickHaptic: () -> Unit,
+    val selectSubmenuLeaf: (MochiItem) -> Unit,
+    elastic: Float,
     /** 照 FlClash 从按钮长出来、收回按钮（见 DropdownMorph）；false = 长按预览菜单的旧编排 */
-    val morph: Boolean = true,
+    morph: Boolean = true,
 ) {
+    /** 样式、弹性系数、开合模式改为可变状态，主题/配色变化时原地同步，不重建引擎导致打开中的菜单蒸发或死锁 */
+    var style by mutableStateOf(style)
+        internal set
+
+    var elastic by mutableFloatStateOf(elastic)
+        internal set
+
+    var morph by mutableStateOf(morph)
+        internal set
+
     /** 开始收起时的进度（morph：收起按它折算时间）；null = 在打开 */
     var closeFrom by mutableStateOf<Float?>(null)
         internal set
@@ -91,42 +104,62 @@ internal class MochiEngine(
     var overlayReady by mutableStateOf(false)
         internal set
 
-    /** 这一层要显示的项（[items] 是顶层列表），见 [menuLayer] */
-    fun layer(items: List<MochiItem>): List<MochiItem> = menuLayer(items, submenu.intValue)
+    /** 一级菜单展开后，浮层挂上它的坐标换算，用来按触发行弹出二级菜单 */
+    var openRootSubmenu: ((index: Int, item: MochiItem) -> Unit)? = null
+        internal set
+
+    /** 每次展开递增会话号，防止旧的选中延迟关闭协程把重新打开的新菜单误关掉 */
+    var openSession: Int = 0
+        internal set
+
+    /** 当前打开会话是否已触发过叶子项选中并正在等待延迟关闭，防止 150ms 内连点重复触发 */
+    var closingScheduled: Boolean = false
+        internal set
 }
 
-/**
- * 子菜单只支持两层：[parent] = -1 是顶层 [items]，否则是那一项的 children。
- * 子项自带的 children 不展开（不会出现第三层）。
- */
-internal fun menuLayer(items: List<MochiItem>, parent: Int): List<MochiItem> =
-    if (parent in items.indices) items[parent].children else items
+/** Adapts the fork's indexed child actions to the upstream submenu stack. */
+internal fun MochiItem.legacySubmenu(onChildClick: (Int) -> Unit): ImmutableList<MochiItem>? {
+    if (submenu != null || children.isEmpty()) return null
+    return children.mapIndexed { index, child ->
+        MochiItem(
+            label = child.label,
+            destructive = child.destructive,
+            icon = child.icon,
+            id = child.id,
+            enabled = child.enabled,
+            checked = child.checked,
+            dividerBefore = child.dividerBefore,
+            groupTitleBefore = child.groupTitleBefore,
+            onClick = { onChildClick(index) },
+        )
+    }.toImmutableList()
+}
 
 /**
  * @param anchorSize 锚点（按钮 / 卡片）此刻的大小，按它算按钮上的光有多大
  * @param onTap 长按触发时的轻点动作；null = 轻点也打开菜单
- * @param onChildClick 子菜单项的点击（父项下标, 子项下标）；给了才允许展开 children
- * @param commitAfterDismiss 选中后先关菜单、等收起动画结束再回调 [onItemClick]（切换根主题这类不能在浮层还在时做的事）
  */
 @Composable
 internal fun rememberMochiEngine(
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
-    onItemClick: (Int) -> Unit,
     items: List<MochiItem>,
+    onItemClick: (Int) -> Unit,
     style: MochiStyle,
     motion: MochiMotion,
     dismissDelayMillis: Long,
     anchorSize: () -> Size,
     onTap: (() -> Unit)? = null,
-    onChildClick: ((Int, Int) -> Unit)? = null,
-    commitAfterDismiss: Boolean = false,
     morph: Boolean = true,
+    allowSubmenuPanel: Boolean = false,
+    commitAfterDismiss: Boolean = false,
+    onChildClick: ((Int, Int) -> Unit)? = null,
 ): MochiEngine {
     val progress = remember { Animatable(0f) }
     val effects = remember { Animatable(0f) }
     val press = remember { Animatable(1f) }
     val controller = remember { MochiController() }
+    val submenus = remember { SubmenuStack() }
     // 按压高光：光心追屏幕坐标的触点（按钮和浮层两处共享），颜色来自 colors.glowColor
     val glowSpec = remember(style.glowColor) { MochiGlowSpec(style.glowColor) }
     val glow = rememberMochiGlowState(glowSpec, pointer = { controller.touchOnScreen })
@@ -136,45 +169,59 @@ internal fun rememberMochiEngine(
     val haptics = remember(view, style.hapticProfile) { MochiHaptics(view, style.hapticProfile) }
     val reduceMotion = mochiReduceMotion()
 
-    // 子菜单层：-1 = 顶层。读它让换层时这一处重组，itemCount / isEnabled 跟着新的一层走
-    val submenu = remember { mutableIntStateOf(-1) }
-
-    fun layer(): List<MochiItem> = menuLayer(items, submenu.intValue)
-
-    controller.itemCount = layer().size
-    controller.itemHeightPx = with(density) { style.itemHeight.toPx() }
-    controller.paddingPx = with(density) { style.panelPadding.toPx() }
-    controller.contentReady = { effects.value > 0.3f }
-    // 手势和语义点击都按「当前这一层」判断禁用
-    controller.isEnabled = { i -> layer().getOrNull(i)?.enabled != false }
-
     val currentExpanded by rememberUpdatedState(expanded)
     val currentOnExpandedChange by rememberUpdatedState(onExpandedChange)
+    val currentItems by rememberUpdatedState(items)
     val currentOnItemClick by rememberUpdatedState(onItemClick)
+    val currentAllowPanel by rememberUpdatedState(allowSubmenuPanel)
+    val currentCommitAfterDismiss by rememberUpdatedState(commitAfterDismiss)
+    val currentOnChildClick by rememberUpdatedState(onChildClick)
     val currentHaptics by rememberUpdatedState(haptics)
     val currentDismissDelay by rememberUpdatedState(dismissDelayMillis)
     val currentPressStyle by rememberUpdatedState(style.pressStyle)
     val currentOnTap by rememberUpdatedState(onTap)
-    val currentChildClick by rememberUpdatedState(onChildClick)
-    val currentCommitAfterDismiss by rememberUpdatedState(commitAfterDismiss)
     val currentAnchorSize by rememberUpdatedState(anchorSize)
-    val currentMotion by rememberUpdatedState(motion)
+    val currentReduceMotion by rememberUpdatedState(reduceMotion)
 
-    /** 换层（[next] = -1 回顶层）：清掉滑选状态，滚动从头开始（见浮层里的分层的滚动复位），内容再显影一次 */
-    fun showLayer(next: Int) {
-        if (submenu.intValue == next) return
-        submenu.intValue = next
-        controller.hover = -1
-        controller.pointer = null
-        controller.autoScroll = false
-        scope.launch {
-            effects.snapTo(0f)
-            effects.animateTo(1f, currentMotion.openEffects)
-        }
-    }
+    controller.itemCount = items.size
+    controller.itemHeightPx = with(density) { style.itemHeight.toPx() }
+    controller.paddingPx = with(density) { style.panelPadding.toPx() }
+    controller.contentReady = { effects.value > 0.3f || currentReduceMotion }
+    controller.isItemEnabled = { i -> currentItems.getOrNull(i)?.itemEnabled != false }
+
     // 光的扩散范围跟着元素大小走（MochiGlowDefaults.radius）：按钮上按按钮算，面板里按面板算
     val anchorGlow = { MochiGlowDefaults.radius(currentAnchorSize(), density) }
     val panelGlowPx = { MochiGlowDefaults.radius(controller.panelOnScreen.size, density) }
+
+    val engineHolder = remember { arrayOfNulls<MochiEngine>(1) }
+    val tickHaptic = remember { { currentHaptics.tick() } }
+    val deliverSelection = remember {
+        { deliver: () -> Unit ->
+            val engine = engineHolder[0]
+            if (engine != null && !engine.closingScheduled) {
+                engine.closingScheduled = true
+                val session = engine.openSession
+                currentHaptics.confirm()
+                if (currentCommitAfterDismiss) {
+                    currentOnExpandedChange(false)
+                    scope.launch {
+                        withTimeoutOrNull(1000) { snapshotFlow { engine.overlayVisible }.first { !it } }
+                        if (engine.openSession == session && !currentExpanded) deliver()
+                    }
+                } else {
+                    deliver()
+                    scope.launch {
+                        if (!currentReduceMotion && currentDismissDelay > 0L) delay(currentDismissDelay)
+                        if (engine.openSession == session && currentExpanded) currentOnExpandedChange(false)
+                    }
+                }
+            }
+            Unit
+        }
+    }
+    val selectSubmenuLeaf = remember {
+        { item: MochiItem -> if (item.itemEnabled) deliverSelection { item.onClick?.invoke() } }
+    }
 
     // 这些回调只读 State，所以被 pointerInput 长期持有也拿得到最新值
     val callbacks = remember {
@@ -186,34 +233,23 @@ internal fun rememberMochiEngine(
             },
             close = { currentOnExpandedChange(false) },
             select = { i ->
-                val parent = submenu.intValue
-                val item = layer().getOrNull(i)
-                // 手势路径已经过滤过禁用项，语义点击（无障碍 / 键盘）这条也要兜住
-                if (item == null || !item.enabled) return@MochiCallbacks
-                val child = currentChildClick
-                // 顶层带 children 的项是子菜单入口：不选中、不收起，换成子菜单那一层
-                if (parent < 0 && item.children.isNotEmpty() && child != null) {
+                val item = currentItems.getOrNull(i) ?: return@MochiCallbacks
+                if (!item.itemEnabled) return@MochiCallbacks
+                val legacySubmenu = currentOnChildClick?.let { onChild ->
+                    item.legacySubmenu { childIndex -> onChild(i, childIndex) }
+                }
+                if (item.submenu != null || legacySubmenu != null || (currentAllowPanel && item.panel != null)) {
                     currentHaptics.tick()
-                    showLayer(i)
+                    controller.hover = -1
+                    val parent = if (legacySubmenu == null) item else MochiItem(
+                        label = item.label, destructive = item.destructive, icon = item.icon, submenu = legacySubmenu,
+                    )
+                    engineHolder[0]?.openRootSubmenu?.invoke(i, parent)
                     return@MochiCallbacks
                 }
-                currentHaptics.confirm()
-                val deliver = {
-                    if (parent >= 0) child?.invoke(parent, i) else currentOnItemClick(i)
-                }
-                if (currentCommitAfterDismiss) {
-                    // 先关菜单，等收起动画把浮层从 DecorView 上摘掉再回调：回调里重建根主题不会撞上还挂着的浮层
-                    currentOnExpandedChange(false)
-                    scope.launch {
-                        withTimeoutOrNull(1000) { snapshotFlow { progress.value }.first { it <= 0.001f } }
-                        deliver()
-                    }
-                } else {
-                    deliver()
-                    scope.launch {
-                        delay(currentDismissDelay)
-                        currentOnExpandedChange(false)
-                    }
+                deliverSelection {
+                    item.onClick?.invoke()
+                    currentOnItemClick(i)
                 }
             },
             pressed = { down ->
@@ -241,24 +277,51 @@ internal fun rememberMochiEngine(
                 }
             },
             tap = if (onTap == null) null else ({ currentOnTap?.invoke() }),
-            layer = { next -> showLayer(next) },
         )
     }
-    val engine = remember(style, callbacks) {
-        MochiEngine(style, controller, progress, effects, press, glow, callbacks, if (reduceMotion) 0f else 1f, submenu, morph)
+    val engine = remember(callbacks) {
+        MochiEngine(
+            style = style,
+            controller = controller,
+            progress = progress,
+            effects = effects,
+            press = press,
+            glow = glow,
+            callbacks = callbacks,
+            submenus = submenus,
+            tickHaptic = tickHaptic,
+            selectSubmenuLeaf = selectSubmenuLeaf,
+            elastic = if (reduceMotion) 0f else 1f,
+            morph = morph,
+        )
     }
+    val nextElastic = if (reduceMotion) 0f else 1f
+    SideEffect {
+        engine.style = style
+        engine.elastic = nextElastic
+        engine.morph = morph
+    }
+    engineHolder[0] = engine
 
     val framePeriod = rememberFramePeriodNanos()
-    LaunchedEffect(expanded, motion) {
+    LaunchedEffect(expanded, motion, reduceMotion) {
         if (expanded) {
+            engine.openSession++
+            engine.closingScheduled = false
+            if (reduceMotion) {
+                engine.closeFrom = null
+                if (!engine.overlayVisible) controller.hover = -1
+                engine.overlayVisible = true
+                progress.snapTo(1f)
+                effects.snapTo(1f)
+                return@LaunchedEffect
+            }
             // 收起途中又打开：从和此刻形状一样的打开时刻接着走（见 morphReopenProgress）
             val closing = engine.closeFrom
             if (engine.morph && closing != null && progress.value > 0f) progress.snapTo(morphReopenProgress(closing, progress.value))
             engine.closeFrom = null
             val fresh = !engine.overlayVisible
             if (fresh) {
-                // 每次打开都从顶层开始
-                submenu.intValue = -1
                 controller.hover = -1
                 effects.snapTo(0f)
             }
@@ -285,6 +348,19 @@ internal fun rememberMochiEngine(
                 }
             }
         } else if (engine.overlayVisible) {
+            engine.closingScheduled = false
+            if (reduceMotion) {
+                engine.closeFrom = null
+                controller.hover = -1
+                controller.pointer = null
+                glow.markReleased()
+                effects.snapTo(0f)
+                progress.snapTo(0f)
+                engine.overlayVisible = false
+                engine.overlayReady = false
+                engine.submenus.clear()
+                return@LaunchedEffect
+            }
             if (engine.morph) {
                 engine.closeFrom = progress.value.coerceAtLeast(1e-3f)
                 controller.hover = -1
@@ -296,6 +372,7 @@ internal fun rememberMochiEngine(
                 }
                 engine.overlayVisible = false
                 engine.overlayReady = false
+                engine.submenus.clear()
                 return@LaunchedEffect
             }
             coroutineScope {
@@ -307,6 +384,7 @@ internal fun rememberMochiEngine(
             glow.markReleased()
             engine.overlayVisible = false
             engine.overlayReady = false
+            engine.submenus.clear()
         }
     }
 
@@ -329,23 +407,20 @@ internal fun rememberMochiEngine(
         snapshotFlow { controller.hover }.collect { if (it >= 0) currentHaptics.tick() }
     }
 
-    // 浮层挂在同一窗口里，不抢焦点（抢焦点可能打断正在进行的按住手势），返回键在这里处理：
-    // 在子菜单层先退回顶层，顶层再关菜单
+    // 浮层挂在同一窗口里，不抢焦点（抢焦点可能打断正在进行的按住手势），返回键先收起子菜单再关主菜单
     BackHandler(enabled = expanded) {
-        if (submenu.intValue >= 0) callbacks.layer(-1) else currentOnExpandedChange(false)
+        if (!submenus.popTop()) currentOnExpandedChange(false)
     }
     return engine
 }
 
 /**
- * 菜单浮层（打开期间挂在窗口上）。锚点是按钮时 [anchorContent] 是按钮的内容；锚点是长按预览的卡片时，
+ * 菜单浮层。锚点是按钮时 [anchorContent] 是按钮的内容；锚点是长按预览的卡片时，
  * [anchorContent] 是卡片本身、[scrim] 给背景压暗、[matchAnchorWidth] = false（面板不跟卡片一样宽）。
- * [anchorContent] 为 null 时浮层里不画锚点这一端（按钮归调用方，比如 [ui.feice.mochi.basic.MochiDropdownMenu]），
- * [singleBlob] 让面板只有自己一块身体、不和锚点连融球颈。
  */
 @Composable
 internal fun MochiEngine.Overlay(
-    anchorOnScreen: Rect,
+    anchorOnScreen: () -> Rect,
     trigger: MochiTrigger,
     items: List<MochiItem>,
     selectedIndex: Int,
@@ -358,11 +433,18 @@ internal fun MochiEngine.Overlay(
     content: (@Composable ColumnScope.() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     group: BarGroupHandle? = null,
+    allowSubmenuPanel: Boolean = false,
+    detach: Boolean = false,
+    accessory: (@Composable () -> Unit)? = null,
     singleBlob: Boolean = false,
     anchorContent: (@Composable RowScope.() -> Unit)? = null,
 ) {
     if (!overlayVisible) return
-    InWindowOverlay(leaving = { !callbacks.isExpanded() }) {
+    PageOrWindowMenuOverlay(
+        trigger,
+        canUsePage = content == null && accessory == null && !detach,
+        leaving = { !callbacks.isExpanded() },
+    ) { interactive ->
         MochiOverlay(
             anchorOnScreen = anchorOnScreen,
             progress = progress,
@@ -371,10 +453,12 @@ internal fun MochiEngine.Overlay(
             glow = glow,
             controller = controller,
             callbacks = callbacks,
+            submenus = submenus,
+            tickHaptic = tickHaptic,
+            selectSubmenuLeaf = selectSubmenuLeaf,
+            onAttachRootSubmenu = { openRootSubmenu = it },
             trigger = trigger,
             items = items,
-            parentIndex = submenu.intValue,
-            onBack = { callbacks.layer(-1) },
             selectedIndex = selectedIndex,
             style = style,
             motion = motion,
@@ -385,12 +469,17 @@ internal fun MochiEngine.Overlay(
             matchAnchorWidth = matchAnchorWidth,
             morph = if (morph) ({ closeFrom }) else null,
             onReady = { overlayReady = true },
+            onDisposeOverlay = { overlayReady = false },
             header = header,
             content = content,
             contentPadding = contentPadding,
             group = group,
-            buttonContent = anchorContent,
+            allowSubmenuPanel = allowSubmenuPanel,
+            detach = detach,
+            accessory = accessory,
+            interactive = interactive,
             singleBlob = singleBlob,
+            buttonContent = anchorContent,
         )
     }
 }

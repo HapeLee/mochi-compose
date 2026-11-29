@@ -57,8 +57,7 @@ private class GlowIndicationNode(private val source: InteractionSource, private 
     private var pressedAt = 0L
 
     override fun onAttach() {
-        glow = MochiGlowState(spec, null)
-        coroutineScope.launch { glow.runFollow() }
+        glow = MochiGlowState(spec, pointer = null, followScope = coroutineScope)
         coroutineScope.launch {
             source.interactions.collect { interaction ->
                 when (interaction) {
