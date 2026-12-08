@@ -52,7 +52,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.MochiIconDropdown
 import ui.feice.mochi.basic.MochiItem
-import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.icons.MochiLucideIcon
 
 var moreOpen by remember { mutableStateOf(false) }
 
@@ -62,18 +62,18 @@ MochiIconDropdown(
     items = persistentListOf(
         MochiItem(
             label = "分享",
-            icon = { tint -> MochiIonicon("share", tint = tint) },
+            icon = { tint -> MochiLucideIcon("share", tint = tint) },
         ),
         MochiItem(
             label = "删除",
             destructive = true,
             divider = true,
-            icon = { tint -> MochiIonicon("trash", tint = tint) },
+            icon = { tint -> MochiLucideIcon("trash", tint = tint) },
         ),
     ),
     onItemClick = { index -> /* 处理一级菜单点击 */ },
 ) {
-    MochiIonicon("ellipsis-horizontal", contentDescription = "更多操作")
+    MochiLucideIcon("ellipsis", contentDescription = "更多操作")
 }
 ```
 
@@ -126,7 +126,7 @@ MochiIconDropdown(
 | `label` | `String` | 必填 | 菜单项标题文本（单行省略，最小字号缩放 `0.85f`） |
 | `destructive` | `Boolean` | `false` | 是否为危险操作（文字与图标使用 `colors.destructiveColor`） |
 | `icon` | `(@Composable (tint: Color) -> Unit)?` | `null` | 图标插槽，参数 `tint` 为当前项解析后的前景色 |
-| `divider` | `Boolean` | `false` | 在当前项上沿绘制分组分隔线（首项忽略，左右内缩 `12.dp`）；压在行界上，不额外占据行高 |
+| `divider` | `Boolean` | `false` | 在当前项上方绘制分组分隔线（首项忽略，左右内缩 `12.dp`，上下各留 `4.dp` 间距，共占据 `8.dp` 分组间距） |
 | `submenu` | `ImmutableList<MochiItem>?` | `null` | 二级子菜单列表；非空时行尾显示 `›`，选中后在父菜单上方展开独立子菜单卡片，支持多层嵌套 |
 | `checked` | `Boolean?` | `null` | 独立勾选态。值为 false 时保留对勾列，省略勾选标记。 |
 | `enabled`、`id`、`dividerBefore`、`groupTitleBefore` | | | 行的启用状态、稳定标识、分隔线和分组标题，保持原行高。 |
@@ -215,7 +215,7 @@ MochiIconDropdown(
 
 - **水滴融球层叠展开**：子菜单以父面板内触发行的实时矩形为起点（目标顶边相对触发行上移 `12.dp` 并夹入安全区，宽度与父面板一致），按相同的 `450ms` / `500ms` 水滴托盘曲线在父面板上方展开独立卡片；液态玻璃模式下子菜单同样与触发行水滴融合为单层实时玻璃。
 - **父级退后与压暗**：子菜单展开到位期间，下层父菜单缩小 `6%`（一级菜单绕对齐角缩放，中间层子菜单绕左上角缩放）并在面板本体内叠加 `5%` 黑色压暗，不污染外层投影；开启系统「减弱动态效果」时跳过缩放与压暗。
-- **首行返回与多级栈**：开合初末由水滴内的首行克隆衔接过渡；子菜单首行保留父项的文字、图标与危险色，行尾 `13.dp` 箭头随展开进度从 `0°`（`›`）顺时针旋转至 `90°`（`⌄`），下方附带分组分隔线。点击首行、点击面板外侧或按系统返回键逐级收起最顶层子菜单；直接关闭根菜单时，所有已展开的子菜单随根托盘同步缩放淡出。
+- **首行返回与多级栈**：子菜单首行保留父项的文字、图标与危险色，行尾 `13.dp` 箭头随展开进度从 `0°`（`›`）顺时针旋转至 `90°`（`⌄`），下方附带分组分隔线；下层父菜单触发行在开合全程保持可见，水滴内不叠加首行克隆层，避免收起时双字重影。点击首行、点击面板外侧或按系统返回键逐级收起最顶层子菜单；直接关闭根菜单时，已展开的子菜单内容在 `100ms` 内快速淡出，并随子菜单面板向根托盘几何收敛消融。
 - **回调分发**：子菜单支持任意层级嵌套；子菜单内的叶子项通过各自的 `MochiItem.onClick` 响应操作并通过 `MochiItem.checked` 显示对勾，根组件的 `onItemClick` 仅接收一级菜单下标。
 
 ## 长列表与手势细节
@@ -256,7 +256,7 @@ MochiIconDropdown(
 ```kotlin
 import ui.feice.mochi.basic.MochiBarIconDropdown
 import ui.feice.mochi.basic.MochiPageMenuHost
-import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.navigation.MochiCompactTitleScaffold
 
 MochiPageMenuHost {
@@ -274,7 +274,7 @@ MochiPageMenuHost {
                 navId = "docs.more",
                 contentKey = "more",
             ) {
-                MochiIonicon("ellipsis-horizontal", contentDescription = "更多")
+                MochiLucideIcon("ellipsis", contentDescription = "更多")
             }
         },
     ) {

@@ -22,10 +22,12 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.toImmutableList
+import ui.feice.mochi.R
 import ui.feice.mochi.basic.BarFlex
 import ui.feice.mochi.basic.LocalBarControlGlass
 import ui.feice.mochi.basic.LocalBarFlex
@@ -78,17 +80,16 @@ public fun MochiBackButton(
     val chevron: @Composable () -> Unit = remember {
         {
             val color = LocalContentColor.current
-            MochiIcon("chevron-back", Modifier.size(22.dp), tint = color) { slot ->
+            MochiIcon("chevron-left", Modifier.size(22.dp), tint = color) { slot ->
                 Spacer(
                     slot.drawWithCache {
                         val p = Path().apply {
-                            // 「‹」按视觉重心居中：包围盒居中时开口那侧显得空、整体看着偏右，
-                            // 按两笔围成的三角形取重心（在包围盒中心往开口方向 1/6 宽处），整体朝尖端挪回这么多（22dp 里约 1.1dp）
-                            moveTo(size.width * 0.607f, size.height * 0.16f)
-                            lineTo(size.width * 0.287f, size.height * 0.5f)
-                            lineTo(size.width * 0.607f, size.height * 0.84f)
+                            // 「‹」按 Lucide `chevron-left` 90° 对称折角绘制，并按视觉重心微向尖端平移约 1dp
+                            moveTo(size.width * 0.58f, size.height * 0.22f)
+                            lineTo(size.width * 0.30f, size.height * 0.5f)
+                            lineTo(size.width * 0.58f, size.height * 0.78f)
                         }
-                        val stroke = Stroke(2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                        val stroke = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                         onDrawBehind {
                             drawPath(p, color, style = stroke)
                         }
@@ -114,10 +115,11 @@ public fun MochiBackButton(
         }
     }
     // 一层层往里推时返回按钮留在原位，不跟着页面滑（见 MochiNavBarItem.kt）
+    val backLabel = stringResource(R.string.mochi_back)
     if (!hasHistory || nav == null) {
         MochiBarIconButton(
             onClick = back,
-            modifier = modifier.semantics { contentDescription = "返回" },
+            modifier = modifier.semantics { contentDescription = backLabel },
             colors = colors,
             navId = BackBarItemId,
             contentKey = BackBarItemId,
@@ -159,7 +161,7 @@ public fun MochiBackButton(
             onItemClick = { i -> nav.popTo(earlierRoutes.size - 1 - i) },
             modifier = modifier
                 .navBarShape(BackBarItemId, colors.container, glass = glass)
-                .semantics { contentDescription = "返回" },
+                .semantics { contentDescription = backLabel },
             colors = MochiDropdownDefaults.iconDropdownColors(buttonColor = colors.container, buttonContentColor = colors.content),
             behavior = MochiDropdownBehavior(openMode = MochiOpenMode.Cover, trigger = MochiTrigger.LongPress, align = MochiAlign.Start),
             size = MochiButtonDefaults.BarItemSize,

@@ -31,21 +31,28 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.delay
 import ui.feice.mochi.basic.MochiActivityIndicator
 import ui.feice.mochi.basic.MochiButton
+import ui.feice.mochi.basic.MochiButtonGroup
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiDownloadButton
 import ui.feice.mochi.basic.MochiDownloadState
 import ui.feice.mochi.basic.MochiProgressBar
 import ui.feice.mochi.basic.MochiProgressRing
+import ui.feice.mochi.basic.MochiSegmentedControl
 import ui.feice.mochi.basic.MochiSkeleton
+import ui.feice.mochi.basic.MochiWavyProgressBar
+import ui.feice.mochi.basic.MochiWavyProgressRing
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.demo.catalog.CatalogEntry
 import ui.feice.mochi.demo.common.DemoPage
 import ui.feice.mochi.demo.common.DemoSection
 import ui.feice.mochi.demo.common.demoItem
+import ui.feice.mochi.demo.tr
 import ui.feice.mochi.effect.content.MochiBlurCrossfade
+import ui.feice.mochi.effect.content.MochiCounterText
 import ui.feice.mochi.shape.MochiCapsule
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiTheme
@@ -57,7 +64,7 @@ fun LoadingPage(entry: CatalogEntry, modifier: Modifier = Modifier) {
     val ts = MochiTheme.textStyles
     DemoPage(entry, modifier) {
         demoItem {
-            DemoSection("转圈") {
+            DemoSection(tr("转圈")) {
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceEvenly,
@@ -86,18 +93,18 @@ fun LoadingPage(entry: CatalogEntry, modifier: Modifier = Modifier) {
                     ) {
                         MochiActivityIndicator(size = 36.dp, color = cs.onSurface)
                         Spacer(Modifier.height(12.dp))
-                        Text("正在同步", style = ts.subhead, color = cs.onSurface)
+                        Text(tr("正在同步"), style = ts.subhead, color = cs.onSurface)
                     }
                 }
             }
         }
         demoItem {
-            DemoSection("按钮里的加载", footer = "点「获取」；下载中点中间的方块停止。") {
+            DemoSection(tr("按钮里的加载"), footer = tr("点「获取」；下载中点中间的方块停止。")) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(56.dp).background(cs.tertiaryContainer, MochiRoundedRectangle(14.dp)))
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                        Text("Mochi 相册", style = ts.body, color = cs.onSurface, maxLines = 1)
-                        Text("照片与视频", style = ts.footnote, color = cs.onSurfaceVariant, maxLines = 1)
+                        Text(tr("Mochi 相册"), style = ts.body, color = cs.onSurface, maxLines = 1)
+                        Text(tr("照片与视频"), style = ts.footnote, color = cs.onSurfaceVariant, maxLines = 1)
                     }
                     DownloadButton()
                 }
@@ -105,13 +112,21 @@ fun LoadingPage(entry: CatalogEntry, modifier: Modifier = Modifier) {
             }
         }
         demoItem {
-            DemoSection("进度") {
+            DemoSection(tr("进度")) {
                 AutoProgressDemo()
                 StorageBar()
             }
         }
         demoItem {
-            DemoSection("骨架占位") {
+            DemoSection(
+                title = tr("波浪进度"),
+                footer = tr("暂停或到 100% 时，波浪收平为直线与正圆。"),
+            ) {
+                WavyProgressDemo()
+            }
+        }
+        demoItem {
+            DemoSection(tr("骨架占位")) {
                 var loading by rememberSaveable { mutableStateOf(true) }
                 var round by rememberSaveable { mutableIntStateOf(0) }
                 LaunchedEffect(round) {
@@ -130,14 +145,14 @@ fun LoadingPage(entry: CatalogEntry, modifier: Modifier = Modifier) {
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            MochiSkeleton(loading) { Text(listOf("小明", "设计组", "妈妈")[i], style = ts.body, color = cs.onSurface) }
+                            MochiSkeleton(loading) { Text(listOf(tr("小明"), tr("设计组"), tr("妈妈"))[i], style = ts.body, color = cs.onSurface) }
                             MochiSkeleton(loading) {
-                                Text(listOf("今晚吃什么？", "评审改到明天下午", "到家了吗")[i], style = ts.footnote, color = cs.onSurfaceVariant)
+                                Text(listOf(tr("今晚吃什么？"), tr("评审改到明天下午"), tr("到家了吗"))[i], style = ts.footnote, color = cs.onSurfaceVariant)
                             }
                         }
                     }
                 }
-                MochiButton({ round++ }, Modifier.fillMaxWidth(), style = MochiButtonStyle.Tonal) { Text("重新加载") }
+                MochiButton({ round++ }, Modifier.fillMaxWidth(), style = MochiButtonStyle.Tonal) { Text(tr("重新加载")) }
             }
         }
     }
@@ -178,8 +193,8 @@ private fun DownloadButton() {
             Download.Loading -> MochiDownloadState.Loading(progress)
             Download.Open -> MochiDownloadState.Done
         },
-        label = "获取",
-        doneLabel = "打开",
+        label = tr("获取"),
+        doneLabel = tr("打开"),
         onClick = {
             state = when (state) {
                 Download.Get -> Download.Waiting
@@ -190,7 +205,7 @@ private fun DownloadButton() {
     )
 }
 
-/** 自动推进的进度演示：局部化重组（不连带刷新 [StorageBar]），且窗口失焦/进入后台时自动暂停循环 */
+/** 自动推进的进度演示，窗口失焦时暂停 */
 @Composable
 private fun AutoProgressDemo() {
     val cs = MochiTheme.colorScheme
@@ -239,10 +254,10 @@ private fun StorageBar() {
     val cs = MochiTheme.colorScheme
     val parts = remember(cs.primary, cs.tertiary, cs.secondary, cs.outline) {
         listOf(
-            Triple("照片", 0.32f, cs.primary),
-            Triple("应用", 0.22f, cs.tertiary),
-            Triple("系统", 0.14f, cs.secondary),
-            Triple("其他", 0.08f, cs.outline),
+            Triple(tr("照片"), 0.32f, cs.primary),
+            Triple(tr("应用"), 0.22f, cs.tertiary),
+            Triple(tr("系统"), 0.14f, cs.secondary),
+            Triple(tr("其他"), 0.08f, cs.outline),
         )
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -299,15 +314,98 @@ private fun LoadingButton() {
         MochiBlurCrossfade(state) { s ->
             val on = MochiTheme.colorScheme.onPrimary
             when (s) {
-                Submit.Idle -> Text("提交", color = on)
+                Submit.Idle -> Text(tr("提交"), color = on)
 
                 Submit.Busy -> Row(verticalAlignment = Alignment.CenterVertically) {
                     MochiActivityIndicator(size = 18.dp, color = on)
                     Spacer(Modifier.width(8.dp))
-                    Text("提交中", color = on)
+                    Text(tr("提交中"), color = on)
                 }
 
-                Submit.Done -> Text("已提交", color = on)
+                Submit.Done -> Text(tr("已提交"), color = on)
+            }
+        }
+    }
+}
+
+private val WavyPresetValues = floatArrayOf(0.25f, 0.60f, 1.00f)
+private val WavyPresetLabels = persistentListOf("25%", "60%", "100%")
+
+@Composable
+private fun WavyProgressDemo() {
+    val cs = MochiTheme.colorScheme
+    val ts = MochiTheme.textStyles
+    var active by rememberSaveable { mutableStateOf(true) }
+    var presetIndex by rememberSaveable { mutableIntStateOf(1) }
+    val progress = WavyPresetValues[presetIndex.coerceIn(0, WavyPresetValues.lastIndex)]
+    val percent = (progress * 100f).roundToInt().toLong()
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MochiWavyProgressRing(
+                progress = progress,
+                active = active,
+                size = 64.dp,
+                strokeWidth = 4.5.dp,
+            ) {
+                MochiCounterText(
+                    value = percent,
+                    style = ts.footnote,
+                    color = cs.onSurface,
+                    format = { "$it%" },
+                )
+            }
+            MochiWavyProgressRing(
+                progress = null,
+                active = active,
+                size = 52.dp,
+                color = cs.tertiary,
+            )
+        }
+
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            MochiWavyProgressBar(
+                progress = progress,
+                active = active,
+            )
+            MochiWavyProgressBar(
+                progress = null,
+                active = active,
+                color = cs.tertiary,
+            )
+        }
+
+        MochiSegmentedControl(
+            selectedIndex = presetIndex,
+            onSelect = { presetIndex = it },
+            items = WavyPresetLabels,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        MochiButtonGroup(Modifier.fillMaxWidth()) {
+            MochiButton(
+                onClick = { active = true },
+                modifier = Modifier.weight(1f),
+                style = if (active) MochiButtonStyle.Filled else MochiButtonStyle.Tonal,
+            ) {
+                Text(tr("运行"))
+            }
+            MochiButton(
+                onClick = { active = false },
+                modifier = Modifier.weight(1f),
+                style = if (!active) MochiButtonStyle.Filled else MochiButtonStyle.Tonal,
+            ) {
+                Text(tr("暂停"))
             }
         }
     }

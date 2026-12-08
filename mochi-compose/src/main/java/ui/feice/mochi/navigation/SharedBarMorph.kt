@@ -35,6 +35,7 @@ internal class MorphShape(
     val swell: Float = 0f,
     val absorbing: Boolean = false,
     val absorbInto: Int = -1,
+    val darkAmount: Float = Float.NaN,
 ) {
     val radius: Float
         get() = radiusFor(rect)
@@ -50,7 +51,20 @@ internal class MorphShape(
     fun withFinalSwell(): MorphShape {
         val swelled = applySwell(baseRect, swell)
         if (swelled == rect) return this
-        return MorphShape(baseRect, swelled, corner, color, alpha, leading, glass, shadow, swell, absorbing, absorbInto)
+        return MorphShape(
+            baseRect = baseRect,
+            rect = swelled,
+            corner = corner,
+            color = color,
+            alpha = alpha,
+            leading = leading,
+            glass = glass,
+            shadow = shadow,
+            swell = swell,
+            absorbing = absorbing,
+            absorbInto = absorbInto,
+            darkAmount = darkAmount,
+        )
     }
 }
 
@@ -61,6 +75,7 @@ internal class MorphTarget(
     val color: Color,
     val glass: GlassFill? = null,
     val shadow: Float = 1f,
+    val darkAmount: Float = Float.NaN,
 ) {
     fun radiusFor(r: Rect): Float = if (cornerRadius < 0f) minOf(r.width, r.height) / 2f else cornerRadius
 }
@@ -104,7 +119,13 @@ internal class SharedBarFrame(val shapes: List<MorphShape>, val contents: List<M
 internal class MorphStep(val shapes: List<MorphShape>, val fromOld: IntArray, val fromNew: IntArray)
 
 /** 一个稳定玻璃槽位在一帧里的渲染数据 */
-internal class GlassSlotGroup(val blobs: List<MochiBlob>, var alpha: Float, var shadow: Float, var fill: GlassFill)
+internal class GlassSlotGroup(
+    val blobs: List<MochiBlob>,
+    var alpha: Float,
+    var shadow: Float,
+    var fill: GlassFill,
+    var darkAmount: Float = Float.NaN,
+)
 
 /** 共享顶栏每帧复用的工作缓冲，避免侧推转场 120Hz 帧率下频繁分配 ArrayList / IntArray */
 internal class SharedBarScratch {
@@ -165,6 +186,7 @@ internal fun sharedBarFrame(nav: MochiNavigator, width: Float, blurMax: Float, s
                 leading = r.center.x < mid,
                 glass = h.glass,
                 shadow = h.shadow().coerceIn(0f, 1f),
+                darkAmount = h.darkAmount(),
             )
         }
     }
@@ -190,7 +212,14 @@ internal fun sharedBarFrame(nav: MochiNavigator, width: Float, blurMax: Float, s
             val h = allBars[i]
             if (h !is BarShapeHandle || h.entry !== page || !h.shown()) continue
             val r = h.restRect(pc) ?: continue
-            targetShapes += MorphTarget(r, h.cornerRadius, h.color, h.glass, h.shadow().coerceIn(0f, 1f))
+            targetShapes += MorphTarget(
+                rect = r,
+                cornerRadius = h.cornerRadius,
+                color = h.color,
+                glass = h.glass,
+                shadow = h.shadow().coerceIn(0f, 1f),
+                darkAmount = h.darkAmount(),
+            )
             targetRects += r
         }
         val step = if (scratch != null) {
@@ -461,6 +490,7 @@ private fun morphStepCore(
                 glass = glass,
                 shadow = lerp(from.shadow, to.shadow, m),
                 swell = swell,
+                darkAmount = lerpDarkAmount(from.darkAmount, to.darkAmount, m),
             )
         }
 
@@ -512,6 +542,7 @@ private fun morphStepCore(
                         swell = swell,
                         absorbing = true,
                         absorbInto = parentIdx,
+                        darkAmount = lerpDarkAmount(from.darkAmount, to.darkAmount, m),
                     )
                 }
             } else {
@@ -545,6 +576,7 @@ private fun morphStepCore(
                         swell = from.swell * (1f - m),
                         absorbing = true,
                         absorbInto = mappedParent,
+                        darkAmount = lerpDarkAmount(from.darkAmount, parent.darkAmount, m),
                     )
                 }
             } else {
@@ -557,6 +589,13 @@ private fun morphStepCore(
         }
     }
     return MorphStep(out, fromOld, fromNew)
+}
+
+private fun lerpDarkAmount(a: Float, b: Float, t: Float): Float = when {
+    !a.isNaN() && !b.isNaN() -> lerp(a, b, t)
+    !a.isNaN() -> a
+    !b.isNaN() -> b
+    else -> Float.NaN
 }
 
 /** 一边没有形状时：原地从小平滑放大淡入（m: 0 → 1），对称无反向弹出 */
@@ -575,6 +614,7 @@ private fun appearShape(to: MorphTarget, m: Float, leading: Boolean): MorphShape
         leading = leading,
         glass = to.glass,
         shadow = to.shadow,
+        darkAmount = to.darkAmount,
     )
 }
 
@@ -596,6 +636,7 @@ private fun vanishShape(from: MorphShape, m: Float): MorphShape? {
         glass = from.glass,
         shadow = from.shadow,
         absorbing = true,
+        darkAmount = from.darkAmount,
     )
 }
 
@@ -673,6 +714,8 @@ internal fun fillGlassSlots(frame: SharedBarFrame?, fill: GlassFill?, out: Glass
         var count = 1
         var sumAlpha = first.alpha
         var sumShadow = first.shadow
+        var sumDark = if (first.darkAmount.isNaN()) 0f else first.darkAmount
+        var darkCount = if (first.darkAmount.isNaN()) 0 else 1
         var prev = first
         var j = i + 1
         while (j < n) {
@@ -682,8 +725,12 @@ internal fun fillGlassSlots(frame: SharedBarFrame?, fill: GlassFill?, out: Glass
                 j++
                 continue
             }
+            val darkCompatible = prev.darkAmount.isNaN() ||
+                cand.darkAmount.isNaN() ||
+                abs(prev.darkAmount - cand.darkAmount) <= GroupDarkTolerance
             val compatible = prev.leading == cand.leading &&
                 abs(prev.alpha - cand.alpha) <= GroupAlphaTolerance &&
+                darkCompatible &&
                 glass.material == cg.material &&
                 (fill != null || glass.source === cg.source)
             if (!compatible) break
@@ -691,20 +738,26 @@ internal fun fillGlassSlots(frame: SharedBarFrame?, fill: GlassFill?, out: Glass
             count++
             sumAlpha += cand.alpha
             sumShadow += cand.shadow
+            if (!cand.darkAmount.isNaN()) {
+                sumDark += cand.darkAmount
+                darkCount++
+            }
             prev = cand
             j++
         }
         if (slot >= 0 && blobs != null) {
             val avgAlpha = sumAlpha / count
             val avgShadow = sumShadow / count
+            val avgDark = if (darkCount > 0) sumDark / darkCount else Float.NaN
             val existing = out.groups[slot]
             if (existing != null) {
                 existing.alpha = avgAlpha
                 existing.shadow = avgShadow
                 existing.fill = glass
+                existing.darkAmount = avgDark
                 slots[slot] = existing
             } else {
-                val created = GlassSlotGroup(blobs, avgAlpha, avgShadow, glass)
+                val created = GlassSlotGroup(blobs, avgAlpha, avgShadow, glass, avgDark)
                 out.groups[slot] = created
                 slots[slot] = created
             }
@@ -741,3 +794,4 @@ private const val AbsorbCut = 0.995f
 private const val ShapeAlphaCut = 0.003f
 private const val ContentAlphaCut = 0.003f
 private const val GroupAlphaTolerance = 0.02f
+private const val GroupDarkTolerance = 0.35f

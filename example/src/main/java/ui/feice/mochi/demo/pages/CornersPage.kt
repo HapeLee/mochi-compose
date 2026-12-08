@@ -52,6 +52,7 @@ import ui.feice.mochi.demo.common.DemoPage
 import ui.feice.mochi.demo.common.DemoSection
 import ui.feice.mochi.demo.common.Glyph
 import ui.feice.mochi.demo.common.demoItem
+import ui.feice.mochi.demo.tr
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.list.MochiListSliderRow
 import ui.feice.mochi.shape.MochiConcentric
@@ -75,7 +76,7 @@ fun CornersPage(entry: CatalogEntry, modifier: Modifier = Modifier) {
     var padding by rememberSaveable { mutableFloatStateOf(14f) }
     DemoPage(entry, modifier) {
         demoItem {
-            DemoSection("曲率梳") {
+            DemoSection(tr("曲率梳")) {
                 Box(Modifier.fillMaxWidth().aspectRatio(1.35f).padding(28.dp)) {
                     Box(Modifier.fillMaxSize().background(cs.primaryContainer, CombG2Shape))
                     CurvatureComb(CombG2Shape, cs.primary)
@@ -83,15 +84,15 @@ fun CornersPage(entry: CatalogEntry, modifier: Modifier = Modifier) {
             }
         }
         demoItem {
-            DemoSection("并排看") {
+            DemoSection(tr("并排看")) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    ComparePane("普通圆角", CompareRoundedShape, cs.error, Modifier.weight(1f))
-                    ComparePane("连续圆角", CompareG2Shape, cs.primary, Modifier.weight(1f))
+                    ComparePane(tr("普通圆角"), CompareRoundedShape, cs.error, Modifier.weight(1f))
+                    ComparePane(tr("连续圆角"), CompareG2Shape, cs.primary, Modifier.weight(1f))
                 }
             }
         }
         demoItem {
-            DemoSection("超椭圆图标") {
+            DemoSection(tr("超椭圆图标")) {
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceEvenly,
@@ -114,20 +115,20 @@ fun CornersPage(entry: CatalogEntry, modifier: Modifier = Modifier) {
             }
         }
         demoItem {
-            DemoSection("同心") {
+            DemoSection(tr("同心")) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    NestedPane("同半径", padding.dp, concentric = false, Modifier.weight(1f))
-                    NestedPane("同心", padding.dp, concentric = true, Modifier.weight(1f))
+                    NestedPane(tr("同半径"), padding.dp, concentric = false, Modifier.weight(1f))
+                    NestedPane(tr("同心"), padding.dp, concentric = true, Modifier.weight(1f))
                 }
             }
         }
         demoItem {
             MochiListSection {
-                MochiListSliderRow(padding, { padding = it }, valueRange = 4f..28f, title = "内边距", valueText = "${padding.toInt()} dp")
+                MochiListSliderRow(padding, { padding = it }, valueRange = 4f..28f, title = tr("内边距"), valueText = "${padding.toInt()} dp")
             }
         }
         demoItem {
-            DemoSection("三层嵌套") {
+            DemoSection(tr("三层嵌套")) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     val outer = 40.dp
                     val p = padding.dp
@@ -143,7 +144,7 @@ fun CornersPage(entry: CatalogEntry, modifier: Modifier = Modifier) {
                                         .size(width = 120.dp, height = 56.dp)
                                         .background(cs.surface, innermostShape),
                                     contentAlignment = Alignment.Center,
-                                ) { Text("同心", style = ts.subhead, color = cs.onSurface) }
+                                ) { Text(tr("同心"), style = ts.subhead, color = cs.onSurface) }
                             }
                         }
                     }
@@ -226,7 +227,7 @@ private fun outlinePath(shape: Shape, size: Size, density: Density): Path =
         is Outline.Rectangle -> Path().apply { addRect(o.rect) }
     }
 
-/** 曲率梳：沿轮廓等距取点往外画线，长度 ∝ 曲率，齿尖连成包络线；按尺寸和形状缓存为两条 Path，重绘零分配。 */
+/** 曲率梳：沿轮廓等距取点往外画线，长度正比于曲率，齿尖连成包络线。 */
 @Composable
 private fun CurvatureComb(shape: Shape, color: Color, modifier: Modifier = Modifier, scale: Float = 1f) {
     val colorState = rememberUpdatedState(color)
@@ -253,7 +254,7 @@ private fun CurvatureComb(shape: Shape, color: Color, modifier: Modifier = Modif
                     xs[i] = p.x
                     ys[i] = p.y
                 }
-                // 三点外接圆算曲率（比切线差分稳）；5 点无分配中值滤波去掉曲线拼接处极小折角造成的尖刺
+                // 三点外接圆算曲率（比切线差分稳），中值滤波去掉拼接处的折角尖刺
                 val raw = FloatArray(n) { i ->
                     val i0 = (i - 2 + n) % n
                     val i2 = (i + 2) % n
@@ -315,7 +316,7 @@ private fun CurvatureComb(shape: Shape, color: Color, modifier: Modifier = Modif
     Spacer(modifier.fillMaxSize().then(drawModifier))
 }
 
-/** 5 个浮点数的无分配中位数（排序网络取第 3 大） */
+/** 5 个数的中位数 */
 private fun median5(v0: Float, v1: Float, v2: Float, v3: Float, v4: Float): Float {
     var a = v0
     var b = v1

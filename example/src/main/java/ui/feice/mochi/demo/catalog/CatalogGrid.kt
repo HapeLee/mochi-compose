@@ -7,7 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -18,22 +17,49 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import ui.feice.mochi.basic.MochiBarGroup
+import ui.feice.mochi.basic.MochiBarGroupDropdownItem
+import ui.feice.mochi.basic.MochiBarGroupItem
+import ui.feice.mochi.basic.MochiItem
+import ui.feice.mochi.basic.MochiPageMenuHost
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.demo.about.AboutButton
 import ui.feice.mochi.demo.common.AppIcon
 import ui.feice.mochi.demo.common.CatalogIconShape
+import ui.feice.mochi.demo.common.DemoIcons
+import ui.feice.mochi.demo.common.Glyph
 import ui.feice.mochi.demo.common.iconColors
+import ui.feice.mochi.demo.tr
+import ui.feice.mochi.effect.content.mochiBlur
+import ui.feice.mochi.effect.content.mochiBlurAlpha
 import ui.feice.mochi.effect.content.mochiBlurReveal
 import ui.feice.mochi.effect.elastic.mochiPressDeform
 import ui.feice.mochi.effect.glass.mochiBackdropSource
@@ -42,6 +68,11 @@ import ui.feice.mochi.effect.glow.mochiPressGlow
 import ui.feice.mochi.effect.glow.rememberMochiGlowState
 import ui.feice.mochi.effect.mask.mochiScrollEdgeBlur
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.effect.overscroll.rememberMochiOverscrollEffect
+import ui.feice.mochi.list.MochiListDefaults
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.mochiListSection
+import ui.feice.mochi.list.rows
 import ui.feice.mochi.navigation.MochiNavigator
 import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 import ui.feice.mochi.navigation.MochiTabReselectHandler
@@ -54,55 +85,175 @@ import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.emphasized
 import ui.feice.mochi.theme.mochiOpticalLeading
 
+private const val CatalogBounceFillKey = "catalog-bounce-fill"
+private const val CatalogTitleOpticalLeadingEm = 0.04f
+private val CatalogGridSpacing = 12.dp
+
 /** 首页一个标签的目录，向上滚动时大标题交接到紧凑顶栏。 */
 @Composable
-internal fun CatalogGrid(title: String, entries: ImmutableList<CatalogEntry>, state: LazyGridState = rememberLazyGridState()) {
-    val countSubtitle = remember(entries.size) { "共 ${entries.size} 个" }
+internal fun CatalogGrid(
+    title: String,
+    entries: ImmutableList<CatalogEntry>,
+    listMode: Boolean,
+    onListModeChange: (Boolean) -> Unit,
+    state: LazyGridState = rememberLazyGridState(),
+) {
+    val countSubtitle = tr("共 ${entries.size} 个", "${entries.size} items", "${entries.size} elementos")
+    val listState = rememberLazyListState()
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    MochiTabReselectHandler { state.animateScrollToItem(0) }
-    val edgeProgress = MochiScrollEdgeDefaults.progress(state)
-    val titleProgress = remember(state) { { catalogTitleProgress(state) } }
+    val bottom = MochiTabScaffoldDefaults.contentBottomPadding()
+    val overscroll = rememberMochiOverscrollEffect()
+    val spacingPx = with(density) { CatalogGridSpacing.roundToPx() }
+    // 不满一屏时补齐高度，保证能下拉回弹
+    val fill by remember(state, spacingPx) {
+        derivedStateOf {
+            if (state.firstVisibleItemIndex > 0) return@derivedStateOf 0
+            val info = state.layoutInfo
+            val items = info.visibleItemsInfo
+            if (items.isEmpty()) return@derivedStateOf 0
+            val first = items[0]
+            if (first.index != 0) return@derivedStateOf 0
+            val count = info.totalItemsCount
+            val lastItem = items[items.lastIndex]
+            if (lastItem.index < count - 2) return@derivedStateOf 0
+            val lastReal = if (lastItem.key != CatalogBounceFillKey) {
+                lastItem
+            } else if (items.size >= 2) {
+                items[items.lastIndex - 1]
+            } else {
+                return@derivedStateOf 0
+            }
+            if (lastReal.index < count - 2) return@derivedStateOf 0
+            val realEnd = lastReal.offset.y + lastReal.size.height - first.offset.y
+            val room = info.viewportSize.height - info.beforeContentPadding - info.afterContentPadding
+            (room - realEnd - spacingPx + 1).coerceAtLeast(0)
+        }
+    }
+    MochiTabReselectHandler { if (listMode) listState.animateScrollToItem(0) else state.animateScrollToItem(0) }
+    val edgeProgress = if (listMode) MochiScrollEdgeDefaults.progress(listState) else MochiScrollEdgeDefaults.progress(state)
+    val titleProgress = remember(state, listState, listMode) {
+        {
+            if (listMode) {
+                catalogTitleProgress(
+                    listState.firstVisibleItemIndex,
+                    listState.firstVisibleItemScrollOffset,
+                    listState.layoutInfo.visibleItemsInfo.firstOrNull()?.takeIf { it.index == 0 }?.size ?: 0,
+                )
+            } else {
+                catalogTitleProgress(
+                    state.firstVisibleItemIndex,
+                    state.firstVisibleItemScrollOffset,
+                    state.layoutInfo.visibleItemsInfo.firstOrNull()?.takeIf { it.index == 0 }?.size?.height ?: 0,
+                )
+            }
+        }
+    }
     val largeTitleReveal = remember(titleProgress) { { 1f - titleProgress() } }
+    val titleBlurRadius = remember(largeTitleReveal) { { catalogRevealBlur(largeTitleReveal()) } }
     // 顶栏按钮是玻璃时，取样的是这份列表录制
     val barBackdrop = rememberMochiBarBackdrop()
-    Box(Modifier.fillMaxSize()) {
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            state = state,
-            // 顶栏玻璃取样模糊之后的样子
-            modifier = Modifier.fillMaxSize().mochiBackdropSource(barBackdrop)
-                .mochiScrollEdgeBlur(top + MochiTitleBarDefaults.Height, edgeProgress),
-            flingBehavior = MochiScrollDefaults.flingBehavior(),
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = top + 12.dp,
-                bottom = MochiTabScaffoldDefaults.contentBottomPadding(),
-            ),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item(key = "catalog-title", span = { GridItemSpan(2) }, contentType = "header") {
-                Column(
-                    Modifier.padding(top = 24.dp, bottom = 8.dp).mochiBlurReveal(largeTitleReveal),
-                ) {
-                    Text(
-                        title,
-                        style = MochiTheme.textStyles.largeTitle,
-                        modifier = Modifier.mochiOpticalLeading(MochiTheme.textStyles.largeTitle),
-                    )
-                    Text(
-                        countSubtitle,
-                        style = MochiTheme.textStyles.bodyLarge,
-                        color = MochiTheme.colorScheme.onSurfaceVariant,
+    // 顶栏玻璃取样模糊之后的样子
+    val contentModifier = Modifier
+        .fillMaxSize()
+        .mochiBackdropSource(barBackdrop)
+        .mochiScrollEdgeBlur(top + MochiTitleBarDefaults.Height, edgeProgress)
+    val nav = MochiNavigator.current
+    MochiPageMenuHost {
+        if (listMode) {
+            LazyColumn(
+                state = listState,
+                modifier = contentModifier,
+                flingBehavior = MochiScrollDefaults.flingBehavior(),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = top + MochiTitleBarDefaults.Height + 12.dp,
+                    bottom = bottom,
+                ),
+            ) {
+                item(key = "catalog-title") { CatalogHeader(title, countSubtitle, largeTitleReveal) }
+                mochiListSection(key = "entries") {
+                    rows(entries, key = { it.id }) { entry ->
+                        MochiListRow(
+                            entry.title,
+                            onClick = { nav?.push(entry.id) },
+                            leading = {
+                                AppIcon(
+                                    entry.glyph,
+                                    entry.iconColors(),
+                                    MochiListDefaults.LeadingSize,
+                                    corner = MochiListDefaults.LeadingCorner,
+                                )
+                            },
+                            chevron = true,
+                        )
+                    }
+                }
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                state = state,
+                modifier = contentModifier,
+                flingBehavior = MochiScrollDefaults.flingBehavior(),
+                overscrollEffect = overscroll,
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = top + MochiTitleBarDefaults.Height + 12.dp,
+                    bottom = (bottom - CatalogGridSpacing).coerceAtLeast(0.dp),
+                ),
+                horizontalArrangement = Arrangement.spacedBy(CatalogGridSpacing),
+                verticalArrangement = Arrangement.spacedBy(CatalogGridSpacing),
+            ) {
+                item(key = "catalog-title", span = { GridItemSpan(2) }, contentType = "header") {
+                    val largeTitleStyle = MochiTheme.textStyles.largeTitle
+                    Column(Modifier.padding(bottom = 8.dp)) {
+                        Text(
+                            title,
+                            style = largeTitleStyle,
+                            modifier = Modifier
+                                .graphicsLayer {
+                                    val vis = largeTitleReveal()
+                                    mochiBlurAlpha(vis, catalogRevealBlur(vis))
+                                    val rtl = layoutDirection == LayoutDirection.Rtl
+                                    if (largeTitleStyle.fontSize.isSpecified) {
+                                        val shift = largeTitleStyle.fontSize.toPx() * CatalogTitleOpticalLeadingEm
+                                        translationX = if (rtl) shift else -shift
+                                    }
+                                    val pull = overscroll.offset.y.coerceAtLeast(0f)
+                                    val s = 1f + (pull / 160.dp.toPx()).coerceAtMost(1f) * 0.12f
+                                    scaleX = s
+                                    scaleY = s
+                                    transformOrigin = TransformOrigin(if (rtl) 1f else 0f, 1f)
+                                }
+                                .mochiBlur(radius = titleBlurRadius),
+                        )
+                        Text(
+                            countSubtitle,
+                            style = MochiTheme.textStyles.bodyLarge,
+                            color = MochiTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.mochiBlurReveal(largeTitleReveal),
+                        )
+                    }
+                }
+                items(entries, key = { it.id }, contentType = { "card" }) { CatalogCard(it) }
+                item(key = CatalogBounceFillKey, span = { GridItemSpan(2) }, contentType = CatalogBounceFillKey) {
+                    Spacer(
+                        Modifier.fillMaxWidth().layout { m, c ->
+                            val p = m.measure(c.copy(minHeight = 0, maxHeight = fill.coerceAtLeast(0)))
+                            layout(p.width, fill) { p.place(0, 0) }
+                        },
                     )
                 }
             }
-            items(entries, key = { it.id }, contentType = { "card" }) { CatalogCard(it) }
         }
         MochiTitleBar(
             title,
             subtitle = countSubtitle,
+            navigationIcon = { CatalogControls(listMode, onListModeChange) },
             actions = { AboutButton() },
             titleProgress = titleProgress,
             // 底色和渐隐跟着内容是否滚进顶栏下面（比小标题出现得早）：一滚上去状态栏后面就有底色
@@ -112,12 +263,57 @@ internal fun CatalogGrid(title: String, entries: ImmutableList<CatalogEntry>, st
     }
 }
 
-private fun catalogTitleProgress(state: LazyGridState): Float {
-    if (state.firstVisibleItemIndex > 0) return 1f
-    val header = state.layoutInfo.visibleItemsInfo.firstOrNull()?.takeIf { it.index == 0 } ?: return 0f
-    val height = header.size.height.toFloat()
-    if (height <= 0f) return 0f
-    val progress = (state.firstVisibleItemScrollOffset / height * 2f - 1f).coerceIn(0f, 1f)
+private fun catalogRevealBlur(visible: Float, blur: Dp = 4.dp): Dp {
+    val v = visible.coerceIn(0f, 1f)
+    return if (v < 0.02f) 0.dp else blur * (1f - v)
+}
+
+@Composable
+private fun CatalogHeader(title: String, subtitle: String, reveal: () -> Float) {
+    Column(Modifier.padding(bottom = 8.dp).mochiBlurReveal(reveal)) {
+        Text(title, style = MochiTheme.textStyles.largeTitle, modifier = Modifier.mochiOpticalLeading(MochiTheme.textStyles.largeTitle))
+        Text(subtitle, style = MochiTheme.textStyles.bodyLarge, color = MochiTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun CatalogControls(listMode: Boolean, onListModeChange: (Boolean) -> Unit) {
+    val nav = MochiNavigator.current
+    val tint = MochiTheme.colorScheme.onSurface
+    var expanded by remember { mutableStateOf(false) }
+    val grid = tr("网格", "Grid", "Cuadrícula")
+    val list = tr("列表", "List", "Lista")
+    val menu = remember(grid, list) {
+        persistentListOf(
+            MochiItem(grid, icon = { Glyph(DemoIcons.GRID, it) }),
+            MochiItem(list, icon = { Glyph(DemoIcons.LIST, it) }),
+        )
+    }
+    val viewIcon = if (listMode) DemoIcons.LIST else DemoIcons.GRID
+    MochiBarGroup(navId = "catalog-controls") {
+        MochiBarGroupItem(
+            onClick = { nav?.push(CatalogSearchRoute) },
+            modifier = Modifier.semantics { contentDescription = catalogSearchTitle() },
+            navId = CatalogSearchRoute,
+            contentKey = DemoIcons.SEARCH,
+        ) { Glyph(DemoIcons.SEARCH, tint) }
+        MochiBarGroupDropdownItem(
+            expanded = expanded,
+            onExpandedChange = { expanded = it },
+            items = menu,
+            onItemClick = { onListModeChange(it == 1) },
+            selectedIndex = if (listMode) 1 else 0,
+            modifier = Modifier.semantics { contentDescription = tr("目录视图", "Catalog view", "Vista del catálogo") },
+            navId = "catalog-view",
+            contentKey = viewIcon,
+        ) { Glyph(viewIcon, tint) }
+    }
+}
+
+private fun catalogTitleProgress(index: Int, offset: Int, height: Int): Float {
+    if (index > 0) return 1f
+    if (height <= 0) return 0f
+    val progress = (offset.toFloat() / height * 2f - 1f).coerceIn(0f, 1f)
     return progress * progress * (3f - 2f * progress)
 }
 
@@ -127,12 +323,14 @@ private fun CatalogCard(entry: CatalogEntry, modifier: Modifier = Modifier) {
     val ts = MochiTheme.textStyles
     val titleStyle = remember(ts.titleMedium) { ts.titleMedium.emphasized() }
     val nav = MochiNavigator.current
+    val feedback = MochiTheme.feedback
     val bg = MochiDefaults.groupedContainer()
     val radius = 28.dp
     val shape = MochiTheme.shapes.extraLarge
     val glow = rememberMochiGlowState()
-    val onClick: () -> Unit = remember(nav, entry.id) {
+    val onClick: () -> Unit = remember(nav, entry.id, feedback) {
         {
+            feedback.tap()
             nav?.push(entry.id, from = entry.id)
             Unit
         }

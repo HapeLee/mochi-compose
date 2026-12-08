@@ -52,7 +52,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.MochiIconDropdown
 import ui.feice.mochi.basic.MochiItem
-import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.icons.MochiLucideIcon
 
 var moreOpen by remember { mutableStateOf(false) }
 
@@ -62,18 +62,18 @@ MochiIconDropdown(
     items = persistentListOf(
         MochiItem(
             label = "Share",
-            icon = { tint -> MochiIonicon("share", tint = tint) },
+            icon = { tint -> MochiLucideIcon("share", tint = tint) },
         ),
         MochiItem(
             label = "Delete",
             destructive = true,
             divider = true,
-            icon = { tint -> MochiIonicon("trash", tint = tint) },
+            icon = { tint -> MochiLucideIcon("trash", tint = tint) },
         ),
     ),
     onItemClick = { index -> /* Handle first-level item click */ },
 ) {
-    MochiIonicon("ellipsis-horizontal", contentDescription = "More actions")
+    MochiLucideIcon("ellipsis", contentDescription = "More actions")
 }
 ```
 
@@ -126,7 +126,7 @@ Use `MochiDropdownMenu` with the anchor's window bounds and a caller-controlled 
 | `label` | `String` | Required | Item title text (single-line ellipsis with `0.85f` minimum font scale) |
 | `destructive` | `Boolean` | `false` | Marks a destructive action (tints label and icon with `colors.destructiveColor`) |
 | `icon` | `(@Composable (tint: Color) -> Unit)?` | `null` | Icon slot receiving the resolved foreground `tint` color |
-| `divider` | `Boolean` | `false` | Draws a `12.dp`-inset group separator along the top edge of this row (ignored on index `0`); takes no extra layout height |
+| `divider` | `Boolean` | `false` | Draws a group separator above this item (ignored on index `0`, inset `12.dp` horizontally with `4.dp` vertical spacing above and below for an `8.dp` total group gap) |
 | `submenu` | `ImmutableList<MochiItem>?` | `null` | Second-level submenu items; adds a trailing `›` chevron and expands an independent stacked child card above the parent menu, supporting arbitrary nesting |
 | `checked` | `Boolean?` | `null` | Independent checked state. A false value keeps the check column without drawing a mark. |
 | `enabled`, `id`, `dividerBefore`, `groupTitleBefore` | | | Per-row availability, stable identity, divider and group title. Rows keep the same height. |
@@ -215,7 +215,7 @@ When `MochiItem.submenu` is non-null, the row displays a trailing `›` chevron 
 
 - **Droplet-metaball stacked morph**: The child card originates from the trigger row's live rect inside the parent panel (positioning its top edge `12.dp` above the row within safe bounds at the parent's width) and runs the same `450ms` / `500ms` droplet-platter choreography; in liquid glass mode, the submenu also merges with its trigger-row droplet on one live glass surface.
 - **Parent scale-down and dim**: As the child card settles, the parent menu scales down by `6%` (around its alignment pivot at the root level, or `topLeft` on intermediate levels) and overlays `5%` black dimming inside its panel body without darkening external shadows (skipped when reduce-motion is active).
-- **Header row and multi-level stack**: A visual header clone rides inside the shrinking/re-emerging droplet while the submenu's first row retains the parent item's label, icon, and destructive color, rotating its `13.dp` chevron clockwise from `0°` (`›`) to `90°` (`⌄`) above a group divider. Tapping the header row, tapping outside, or pressing Back collapses the topmost submenu; closing the root menu scales and fades any open submenus down with the root platter.
+- **Header row and multi-level stack**: The submenu's first row retains the parent item's label, icon, and destructive color, rotating its `13.dp` chevron clockwise from `0°` (`›`) to `90°` (`⌄`) above a group divider; the underlying parent trigger row stays visible throughout opening and closing with no duplicate header clone inside the droplet, preventing double-text ghosting on collapse. Tapping the header row, tapping outside, or pressing Back collapses the topmost submenu; closing the root menu directly fades out any open submenu content in `100ms` as the submenu panels geometrically converge and dissolve into the root platter.
 - **Callback dispatch**: Submenus can nest arbitrarily. Leaf items invoke their own `MochiItem.onClick` and display checkmarks via `MochiItem.checked`, while root `onItemClick` receives first-level indices only.
 
 ## Long Lists and Gesture Details
@@ -256,7 +256,7 @@ Wrap the full destination (outside title bars and scroll containers) in `MochiPa
 ```kotlin
 import ui.feice.mochi.basic.MochiBarIconDropdown
 import ui.feice.mochi.basic.MochiPageMenuHost
-import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.navigation.MochiCompactTitleScaffold
 
 MochiPageMenuHost {
@@ -274,7 +274,7 @@ MochiPageMenuHost {
                 navId = "docs.more",
                 contentKey = "more",
             ) {
-                MochiIonicon("ellipsis-horizontal", contentDescription = "More")
+                MochiLucideIcon("ellipsis", contentDescription = "More")
             }
         },
     ) {

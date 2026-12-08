@@ -53,13 +53,14 @@ import ui.feice.mochi.demo.common.Code
 import ui.feice.mochi.demo.common.DemoIcons
 import ui.feice.mochi.demo.common.DemoSection
 import ui.feice.mochi.demo.common.Glyph
+import ui.feice.mochi.demo.tr
 import ui.feice.mochi.effect.content.MochiBlurText
 import ui.feice.mochi.effect.content.mochiBounce
 import ui.feice.mochi.effect.elastic.mochiPressDeform
 import ui.feice.mochi.effect.glow.mochiPressGlow
 import ui.feice.mochi.effect.glow.rememberMochiGlowState
 import ui.feice.mochi.icons.MochiIconStyle
-import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.list.MochiListCard
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.list.MochiListSliderRow
@@ -74,7 +75,7 @@ import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.emphasized
 import ui.feice.mochi.utils.rememberMochiHaptics
 
-/** 变形加载指示器：不定进度循环变形与滑块 1:1 驱动的定进度旋转变形。 */
+/** 变形加载指示器 */
 @Composable
 internal fun MorphIndicatorsSection() {
     val cs = MochiTheme.colorScheme
@@ -84,7 +85,7 @@ internal fun MorphIndicatorsSection() {
         ts.titleMedium.emphasized().copy(fontFeatureSettings = "tnum")
     }
 
-    DemoSection("变形加载指示器", footer = "第一排自动循环变形，第二排跟随下方滑块实时旋转插值。") {
+    DemoSection(tr("加载指示器"), footer = tr("第一排自动循环，第二排跟着下方滑块走。")) {
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly,
@@ -115,28 +116,28 @@ internal fun MorphIndicatorsSection() {
             value = progress,
             onValueChange = { progress = it },
             valueRange = 0f..1f,
-            title = "变形进度",
+            title = tr("进度"),
             valueText = "${(progress * 100).roundToInt()}%",
-            supportingText = "按进度比例在预置多边形序列间连续插值",
+            supportingText = tr("拖动查看各阶段的形状"),
         )
     }
 }
 
-/** 按压与选中变形控件：多边形交互按钮排与 G2 连续圆角连接按钮组。 */
+/** 按压与选中变形 */
 @Composable
 internal fun InteractiveShapesSection() {
     val cs = MochiTheme.colorScheme
     val ts = MochiTheme.textStyles
     val haptics = rememberMochiHaptics()
 
-    DemoSection("按压与选中变形控件", footer = "按住工具按钮变为六瓣曲奇，松手切换至专属选中多边形。") {
+    DemoSection(tr("选中变形"), footer = tr("按住按钮变形，点一下切换选中形状。")) {
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             PolygonToggleSpecs.forEachIndexed { index, item ->
-                var selected by rememberSaveable(item.label) { mutableStateOf(index == 0) }
+                var selected by rememberSaveable(item.iconName) { mutableStateOf(index == 0) }
                 val interactionSource = remember { MutableInteractionSource() }
                 val pressed by interactionSource.collectIsPressedAsState()
                 val shape = rememberMochiInteractivePolygonShape(
@@ -169,7 +170,7 @@ internal fun InteractiveShapesSection() {
                             .mochiPressGlow(glow, shape)
                             .clickable(interactionSource = interactionSource, indication = null) {
                                 selected = !selected
-                                haptics.confirm()
+                                haptics.toggle(selected)
                             }
                             .semantics {
                                 role = Role.Checkbox
@@ -178,7 +179,7 @@ internal fun InteractiveShapesSection() {
                             },
                         contentAlignment = Alignment.Center,
                     ) {
-                        MochiIonicon(
+                        MochiLucideIcon(
                             item.iconName,
                             style = if (selected) MochiIconStyle.Filled else MochiIconStyle.Outline,
                             tint = fgColor,
@@ -195,8 +196,8 @@ internal fun InteractiveShapesSection() {
     var chipExpanded by rememberSaveable { mutableStateOf(false) }
     val subheadBold = remember(ts.subhead) { ts.subhead.emphasized() }
     DemoSection(
-        "连续圆角连接按钮组",
-        footer = "外侧常保 24dp 圆角，相邻内缝常态 8dp；按住收紧为 12dp，选中项四角展开为 24dp 胶囊。",
+        tr("连接按钮组"),
+        footer = tr("按住时圆角收紧，选中项展开成胶囊。"),
     ) {
         Row(
             Modifier.fillMaxWidth(),
@@ -243,7 +244,7 @@ internal fun InteractiveShapesSection() {
                         .clickable(interactionSource = interactionSource, indication = null) {
                             if (selectedSegment != index) {
                                 selectedSegment = index
-                                haptics.confirm()
+                                haptics.selection()
                             }
                         }
                         .semantics {
@@ -270,12 +271,12 @@ internal fun InteractiveShapesSection() {
                 .mochiBorder(1.dp, cs.secondary.copy(alpha = 0.35f), singleCornerShape)
                 .clickable(interactionSource = null, indication = null) {
                     chipExpanded = !chipExpanded
-                    haptics.confirm()
+                    haptics.toggle(chipExpanded)
                 },
             contentAlignment = Alignment.Center,
         ) {
             MochiBlurText(
-                if (chipExpanded) "单值圆角过渡：当前 24dp 胶囊（点按收紧）" else "单值圆角过渡：当前 10dp 圆角（点按展开）",
+                if (chipExpanded) tr("胶囊圆角（点一下收紧）") else tr("小圆角（点一下展开）"),
                 style = ts.footnote,
                 color = cs.onSecondaryContainer,
             )
@@ -283,7 +284,7 @@ internal fun InteractiveShapesSection() {
     }
 }
 
-/** 自定义多边形生成器：调节顶点数、内凹比例与圆角半径，实时输出调用代码。 */
+/** 多边形生成器 */
 @Composable
 internal fun PolygonLabSection() {
     var vertices by rememberSaveable { mutableIntStateOf(6) }
@@ -315,7 +316,7 @@ internal fun PolygonLabSection() {
         }
     }
 
-    DemoSection("自定义多边形生成器") {
+    DemoSection(tr("多边形生成器")) {
         Box(
             Modifier
                 .fillMaxWidth()
@@ -339,28 +340,28 @@ internal fun PolygonLabSection() {
             onValueChange = { vertices = it.roundToInt().coerceIn(3, 12) },
             valueRange = 3f..12f,
             steps = 8,
-            title = "顶点数",
+            title = tr("顶点数"),
             valueText = "$vertices",
         )
         MochiListSliderRow(
             value = innerRadius,
             onValueChange = { innerRadius = it },
             valueRange = 0.35f..1.0f,
-            title = "内凹比例",
-            valueText = if (isRegular) "1.00（正多边形）" else String.format(Locale.US, "%.2f", qInner),
-            supportingText = "推至 1.00 时自动退化为 MochiPolygon.regular",
+            title = tr("内凹比例"),
+            valueText = if (isRegular) tr("1.00（正多边形）") else String.format(Locale.US, "%.2f", qInner),
+            supportingText = tr("拉满即为正多边形"),
         )
         MochiListSliderRow(
             value = rounding,
             onValueChange = { rounding = it },
             valueRange = 0f..0.6f,
-            title = "圆角半径",
+            title = tr("圆角半径"),
             valueText = String.format(Locale.US, "%.2f", qRounding),
         )
     }
 }
 
-/** 形状详情底部面板：点击来回变形预览、自然成句元数据与三种代码写法复制。 */
+/** 形状详情面板 */
 @Composable
 internal fun ShapeDetailSheet(state: MochiSheetState, info: MochiShapeInfo, onCopy: (String) -> Unit) {
     var codeTab by rememberSaveable { mutableIntStateOf(0) }
@@ -380,10 +381,13 @@ internal fun ShapeDetailSheet(state: MochiSheetState, info: MochiShapeInfo, onCo
         } else {
             MochiExpressiveShapes.Sunny to "Sunny"
         }
+        val title = info.localizedTitle
+        val first = altFirst.second
+        val second = altSecond.second
         val (previewShape, previewHint) = when (previewPhase % 3) {
-            0 -> info.shape to "当前展示 ${info.titleZh}（点按形状试看变形）"
-            1 -> altFirst.first to "已变形至对比形状 ${altFirst.second}（再点继续切换）"
-            else -> altSecond.first to "已变形至对比形状 ${altSecond.second}（再点回到原形状）"
+            0 -> info.shape to tr("$title（点一下看变形）", "$title (tap to morph)", "$title (toca para transformar)")
+            1 -> altFirst.first to tr("已变到 $first（再点继续切换）", "Now $first (tap again)", "Ahora: $first (toca de nuevo)")
+            else -> altSecond.first to tr("已变到 $second（再点回到原形状）", "Now $second (tap to go back)", "Ahora: $second (toca para volver)")
         }
         val hintStyle = remember(ts.footnote) { ts.footnote.copy(textAlign = TextAlign.Center) }
         val code = remember(propName, codeTab) { buildShapeSnippet(propName, codeTab) }
@@ -391,11 +395,11 @@ internal fun ShapeDetailSheet(state: MochiSheetState, info: MochiShapeInfo, onCo
         MochiSheetScaffold(
             header = {
                 MochiSheetHeader(
-                    info.titleZh,
+                    title,
                     actions = {
                         MochiBarIconButton(
                             { state.hide() },
-                            Modifier.semantics { contentDescription = "关闭" },
+                            Modifier.semantics { contentDescription = tr("关闭", "Close", "Cerrar") },
                         ) { Glyph(DemoIcons.CLOSE, cs.onSurface) }
                     },
                 )
@@ -421,25 +425,13 @@ internal fun ShapeDetailSheet(state: MochiSheetState, info: MochiShapeInfo, onCo
                 )
             }
             Text(
-                buildString {
-                    append("英文名为 ").append(info.titleEn)
-                    append("（属性名 MochiExpressiveShapes.").append(propName)
-                    append("，短横线标识 ").append(info.kebabName).append("），归属「")
-                    append(info.category.titleZh).append("」分类，来自 ")
-                    append(if (info.isMaterialExpressive) "Material 3 Expressive 标准形状集。" else "Mochi 扩展形状集。")
-                    if (info.keywordsZh.isNotEmpty()) {
-                        append("\n中文关键词：").append(info.keywordsZh.joinToString("、"))
-                    }
-                    if (info.tags.isNotEmpty()) {
-                        append("\n英文标签：").append(info.tags.joinToString(", "))
-                    }
-                },
+                info.description(propName),
                 style = ts.subhead,
                 color = cs.onSurfaceVariant,
             )
             MochiSegmentedControl(codeTab, { codeTab = it }, CodeModeLabels, Modifier.fillMaxWidth())
             Code(code)
-            MochiButton({ onCopy(code) }, Modifier.fillMaxWidth()) { Text("复制代码") }
+            MochiButton({ onCopy(code) }, Modifier.fillMaxWidth()) { Text(tr("复制代码")) }
         }
     }
 }
@@ -465,24 +457,24 @@ private fun buildShapeSnippet(propName: String, tab: Int): String = when (tab) {
         "MochiMorphBox(\n" +
             "    shape = MochiExpressiveShapes.$propName,\n" +
             "    pressedShape = MochiExpressiveShapes.Sunny,\n" +
-            "    onClick = { /* 处理点击 */ },\n" +
+            "    onClick = { /* ${tr("处理点击")} */ },\n" +
             "    modifier = Modifier.size(96.dp),\n" +
             ") {\n" +
-            "    MochiIonicon(\"sparkles\")\n" +
+            "    MochiLucideIcon(\"sparkles\")\n" +
             "}"
 }
 
 @Immutable
 private class PolygonToggleSpec(val label: String, val iconName: String, val restShape: MochiPolygon, val selectedShape: MochiPolygon)
 
-private val PolygonToggleSpecs = listOf(
-    PolygonToggleSpec("收藏", "heart", MochiExpressiveShapes.Circle, MochiExpressiveShapes.Heart),
-    PolygonToggleSpec("晴天", "sunny", MochiExpressiveShapes.Squircle, MochiExpressiveShapes.Sunny),
-    PolygonToggleSpec("守护", "shield-checkmark", MochiExpressiveShapes.Squircle, MochiExpressiveShapes.Shield),
-    PolygonToggleSpec("四叶", "leaf", MochiExpressiveShapes.Circle, MochiExpressiveShapes.Clover4Leaf),
+private val PolygonToggleSpecs get() = listOf(
+    PolygonToggleSpec(tr("收藏", "Favorite", "Favorito"), "heart", MochiExpressiveShapes.Circle, MochiExpressiveShapes.Heart),
+    PolygonToggleSpec(tr("晴天"), "sun", MochiExpressiveShapes.Squircle, MochiExpressiveShapes.Sunny),
+    PolygonToggleSpec(tr("守护"), "shield-check", MochiExpressiveShapes.Squircle, MochiExpressiveShapes.Shield),
+    PolygonToggleSpec(tr("四叶"), "leaf", MochiExpressiveShapes.Circle, MochiExpressiveShapes.Clover4Leaf),
 )
 
-private val ConnectedGroupLabels = listOf("日视图", "周视图", "月视图")
-private val CodeModeLabels = persistentListOf("静态形状", "动态变形", "表现力容器")
+private val ConnectedGroupLabels get() = listOf(tr("日视图"), tr("周视图"), tr("月视图"))
+private val CodeModeLabels get() = persistentListOf(tr("静态"), tr("变形"), tr("容器"))
 private val IndicatorSuperellipseShape = MochiSuperellipse(5f)
 private val ToggleColorSpring = MochiSprings.smooth<androidx.compose.ui.graphics.Color>(280)

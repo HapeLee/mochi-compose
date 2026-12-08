@@ -1,6 +1,6 @@
 # MochiIntensitySlider
 
-In `ui.feice.mochi.basic`. A capsule intensity slider for quantities that increase monotonically toward the right (such as reasoning effort, effect strength, or translucency), supporting both continuous values and discrete stops. Its geometry, easing curves, and high-intensity shader are extracted from `ModelPickerPowerSliderImpl` in the Codex 26.1013 desktop app. As an in-content control, it uses solid fills and shader rendering without liquid glass.
+In `ui.feice.mochi.basic`. A capsule intensity slider for quantities that increase monotonically toward the right (such as reasoning effort, effect strength, or translucency), supporting both continuous values and discrete stops. Its geometry, easing curves, and high-intensity shader are extracted from `ModelPickerPowerSliderImpl` in the Codex 26.1013 desktop app. Its thumb is solid at rest. On Android 13 or newer with iOS liquid glass and refraction enabled, pressing or dragging the thumb reveals the colored intensity track through the lens.
 
 ## Usage
 
@@ -13,15 +13,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import ui.feice.mochi.basic.MochiIntensitySlider
-import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.icons.MochiLucideIcon
 
 // Continuous slider with end icons and default 0.5 detent
 var power by remember { mutableFloatStateOf(0.5f) }
 MochiIntensitySlider(
     value = power,
     onValueChange = { power = it },
-    startIcon = { tint -> MochiIonicon("sparkles", size = 18.dp, tint = tint) },
-    endIcon = { tint -> MochiIonicon("flash", size = 18.dp, tint = tint) },
+    startIcon = { tint -> MochiLucideIcon("sparkles", size = 18.dp, tint = tint) },
+    endIcon = { tint -> MochiLucideIcon("zap", size = 18.dp, tint = tint) },
 )
 
 // Stepped slider: 5 stops where value = stopIndex / 4f

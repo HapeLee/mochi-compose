@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -48,6 +49,7 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import kotlin.math.abs
 import kotlin.math.cos
@@ -61,7 +63,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import ui.feice.mochi.anim.mochiReduceMotion
 import ui.feice.mochi.basic.parts.ControlSmoothing
+import ui.feice.mochi.basic.parts.MochiThumbLayers
+import ui.feice.mochi.basic.parts.ThumbLens
 import ui.feice.mochi.basic.parts.mochiPointerInput
+import ui.feice.mochi.basic.parts.usesLiquidThumb
 import ui.feice.mochi.effect.shadow.drawRoundRectShadow
 import ui.feice.mochi.navigation.LocalMochiNavEntry
 import ui.feice.mochi.navigation.LocalMochiNavigator
@@ -120,6 +125,7 @@ private fun IntensityTrack(
     modifier: Modifier = Modifier,
 ) {
     val haptics = rememberMochiHaptics()
+    val currentHaptics by rememberUpdatedState(haptics)
     val scope = rememberCoroutineScope()
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     // 系统关掉了动画或开启了减弱动态效果：和 Codex 的 reduced motion 一样，渐变停在第 0 帧，不爆散、不揭开
@@ -128,6 +134,7 @@ private fun IntensityTrack(
     val navEntry = LocalMochiNavEntry.current
     var visibleInWindow by remember { mutableStateOf(true) }
     val cleanValue = if (value.isNaN()) 0f else value.coerceIn(0f, 1f)
+    val currentCleanValue by rememberUpdatedState(cleanValue)
     val change by rememberUpdatedState(onValueChange)
     val pos = remember { Animatable(snap(cleanValue, stops)) }
     val thumbScale = remember { Animatable(1f) }
@@ -204,9 +211,14 @@ private fun IntensityTrack(
                             return ((localX - side - inset) / travel).coerceIn(0f, 1f)
                         }
 
-                        fun pick(x: Float): Float {
+                        fun resolveDetent(raw: Float, wasSnapped: Boolean): Boolean {
+                            if (stops != 0 || detent == null) return false
+                            val dist = abs(raw - detent)
+                            return if (wasSnapped) dist <= DetentPullOut else dist <= DetentPull
+                        }
+
+                        fun pickTap(x: Float): Float {
                             val f = snap(fraction(x), stops)
-                            // 无级时默认值附近轻轻吸住
                             return if (stops == 0 && detent != null && abs(f - detent) < DetentPull) detent else f
                         }
 
@@ -224,7 +236,54 @@ private fun IntensityTrack(
                             var claimed = false
                             var released = false
                             var lastPos = down.position
-                            var prev = pick(down.position.x)
+                            val startClean = currentCleanValue
+                            var prevRaw = startClean
+                            var prev = snap(startClean, stops)
+                            var snappedToDetent = stops == 0 && detent != null && abs(startClean - detent) <= DetentPull
+                            var lowBoundaryArmed = startClean > 0.02f
+                            var highBoundaryArmed = startClean < 0.98f
+
+                            fun handleDragStep(raw: Float) {
+                                val nowSnapped = resolveDetent(raw, snappedToDetent)
+                                val f = if (nowSnapped && detent != null) detent else snap(raw, stops)
+                                if (stops >= 2) {
+                                    if (f != prev) {
+                                        if (f <= 0f || f >= 1f) {
+                                            currentHaptics.boundaryHit(0.65f)
+                                        } else {
+                                            currentHaptics.tick()
+                                        }
+                                    }
+                                } else {
+                                    if (f > 0.02f) lowBoundaryArmed = true
+                                    if (f < 0.98f) highBoundaryArmed = true
+                                    when {
+                                        f <= 0f && lowBoundaryArmed -> {
+                                            lowBoundaryArmed = false
+                                            currentHaptics.boundaryHit(0.65f)
+                                        }
+
+                                        f >= 1f && highBoundaryArmed -> {
+                                            highBoundaryArmed = false
+                                            currentHaptics.boundaryHit(0.65f)
+                                        }
+
+                                        !snappedToDetent && nowSnapped -> currentHaptics.detentSnapIn()
+
+                                        snappedToDetent && !nowSnapped -> currentHaptics.detentPullOut()
+
+                                        detent != null && (prevRaw - detent) * (raw - detent) < 0f -> currentHaptics.originCross()
+                                    }
+                                }
+                                snappedToDetent = nowSnapped
+                                prevRaw = raw
+                                if (f != prev) {
+                                    prev = f
+                                    move(f)
+                                    change(f)
+                                }
+                            }
+
                             try {
                                 while (true) {
                                     val e = awaitPointerEvent()
@@ -246,20 +305,11 @@ private fun IntensityTrack(
                                         if (abs(dx) > viewConfiguration.touchSlop) {
                                             claimed = true
                                             dragging = true
-                                            prev = pick(c.position.x)
-                                            move(prev)
-                                            change(prev)
+                                            handleDragStep(fraction(c.position.x))
                                             c.consume()
                                         }
                                     } else {
-                                        val f = pick(c.position.x)
-                                        if (f != prev) {
-                                            val crossed = stops == 0 && detent != null && (prev - detent) * (f - detent) <= 0f
-                                            if (stops >= 2 || crossed || f == 0f || f == 1f) haptics.tick()
-                                            prev = f
-                                            move(f)
-                                            change(f)
-                                        }
+                                        handleDragStep(fraction(c.position.x))
                                         c.consume()
                                     }
                                 }
@@ -268,7 +318,10 @@ private fun IntensityTrack(
                                 scope.launch { thumbScale.animateTo(1f, ReleaseSpring) }
                             }
                             if (released && !claimed) {
-                                val target = pick(lastPos.x)
+                                val target = pickTap(lastPos.x)
+                                if (abs(target - currentCleanValue) > 1e-4f) {
+                                    currentHaptics.tick()
+                                }
                                 scope.launch {
                                     if (stops >= 2) {
                                         pos.animateTo(target, tween(150, easing = MotionEasing))
@@ -281,8 +334,23 @@ private fun IntensityTrack(
                         }
                     }
                 },
-            )
-            .drawWithCache {
+            ),
+    ) {
+        fun Density.thumbBounds(size: Size, scale: Float, lensScaleX: Float = 1f): Rect {
+            val radius = min(MochiIntensitySliderDefaults.ThumbSize.toPx() * scale / 2f, size.width / (2f * lensScaleX))
+            val inset = maxOf(Side.toPx() + MochiIntensitySliderDefaults.ThumbInset.toPx(), radius * lensScaleX)
+                .coerceAtMost(size.width / 2f)
+            val fraction = pos.value.coerceIn(0f, 1f)
+            val x = lerp(inset, size.width - inset, if (rtl) 1f - fraction else fraction)
+            return Rect(Offset(x, size.height / 2f), radius)
+        }
+        MochiThumbLayers(
+            enabled && !reduce && usesLiquidThumb(),
+            { ((thumbScale.value - 1f) / (PressedScale - 1f)).coerceIn(0f, 1f) },
+            optics = ThumbLens.Slider,
+            bounds = { thumbBounds(it, thumbScale.value) },
+            lensBounds = { size, scale -> thumbBounds(size, 1f, scale.scaleX) },
+            modifier = Modifier.drawWithCache {
                 val side = Side.toPx()
                 val inset = MochiIntensitySliderDefaults.ThumbInset.toPx()
                 val trackH = MochiIntensitySliderDefaults.TrackHeight.toPx()
@@ -293,8 +361,6 @@ private fun IntensityTrack(
                 val hair = 0.5f * density
                 val hairStroke = Stroke(hair)
                 val tickBaseRadius = MochiIntensitySliderDefaults.TickSize.toPx() / 2f
-                val thumbBaseRadius = MochiIntensitySliderDefaults.ThumbSize.toPx() / 2f
-                val thumbShadowSigma = (2f * density) * 0.57735f + 0.5f
                 val trackRect = Rect(left, top, left + w, top + trackH)
                 val trackPath = if (w > 0f) trackCache.get(trackRect, trackH / 2f, ControlSmoothing) else null
                 val borderPath = if (w > 0f) {
@@ -350,22 +416,27 @@ private fun IntensityTrack(
                     }
 
                     // 到顶时的爆散：在拇指下面，可以飞出轨道
-                    fx.drawBurst(this, cx, cy, colors)
-
-                    // 拇指：白圆 + 0.5dp 描边 + 2dp 淡阴影（API 33+ 解析着色器零阴影纹理缓存）
-                    val radius = thumbBaseRadius * thumbScale.value
-                    drawRoundRectShadow(
-                        Rect(cx - radius, cy - radius, cx + radius, cy + radius),
-                        cornerRadius = radius,
-                        sigma = thumbShadowSigma,
-                        dy = 0f,
-                        color = Color.Black.copy(alpha = 0.1f * alpha),
-                    )
-                    drawCircle(colors.thumb, radius, Offset(cx, cy), alpha = alpha)
-                    drawCircle(colors.thumbBorder, radius - hair / 2f, Offset(cx, cy), style = hairStroke, alpha = alpha)
+                    fx.drawBurst(this, cx, cy, colors, alpha)
                 }
             },
-    )
+        ) { rect ->
+            val alpha = if (enabled) 1f else MochiDefaults.DisabledAlpha
+            val radius = rect.width / 2f
+            val hair = 0.5f * density
+            drawRoundRectShadow(
+                rect,
+                cornerRadius = radius,
+                sigma = (2f * density) * 0.57735f + 0.5f,
+                dy = 0f,
+                color = Color.Black.copy(
+                    alpha =
+                        0.1f * alpha,
+                ),
+            )
+            drawCircle(colors.thumb, radius, rect.center, alpha = alpha)
+            drawCircle(colors.thumbBorder, radius - hair / 2f, rect.center, style = Stroke(hair), alpha = alpha)
+        }
+    }
 }
 
 /** 高值效果的强度：HighFrom 以下是 0，到 1 时满 */
@@ -511,15 +582,17 @@ private class HighEffects {
             val cx = x + w * base[i] + lerp(fromX[i], toX[i], u) * dp
             val cy = bandTop + lerp(fromY[i], toY[i], u) * dp
             val r = 1.5f * dp * scale[i]
-            // box-shadow 0 0 5px #ffffff57
             drawCircle(Color.White, r + 2.5f * dp * scale[i], Offset(cx, cy), alpha = 0.34f * 0.35f * k)
             drawCircle(Color(0xB8FFFFFF), r, Offset(cx, cy), alpha = k)
         }
     }
 
-    fun drawBurst(scope: DrawScope, cx: Float, cy: Float, colors: MochiIntensitySliderColors) = with(scope) {
-        if (!bursting()) return@with
+    fun drawBurst(scope: DrawScope, cx: Float, cy: Float, colors: MochiIntensitySliderColors, alpha: Float) = with(scope) {
+        if (!bursting() || alpha <= 0.001f) return@with
         val dp = density
+        val c0 = colors.highPurple
+        val c1 = lerp(colors.highPurple, colors.highBlue, 0.18f)
+        val c2 = lerp(colors.highPurple, colors.highBlue, 0.32f)
         for (i in 0 until BurstCount) {
             val t = ((time - burstAt - BurstDelay[i]) / BurstDuration).coerceIn(0f, 1f)
             if (t <= 0f || t >= 1f) continue
@@ -537,13 +610,16 @@ private class HighEffects {
                 s = lerp(1.28f, 0.55f, e)
                 m = e
             }
+            val center = Offset(cx + BurstX[i] * dp * m, cy + BurstY[i] * dp * m)
+            val radius = 2.5f * dp * s
+            val particleAlpha = (o * alpha).coerceIn(0f, 1f)
             // :nth-child(4n+3) 紫 82% + 蓝，:nth-child(4n+1)（第一颗除外）紫 68% + 蓝，其余纯紫
             val c = when {
-                i % 4 == 2 -> lerp(colors.highPurple, colors.highBlue, 0.18f)
-                i % 4 == 0 && i > 0 -> lerp(colors.highPurple, colors.highBlue, 0.32f)
-                else -> colors.highPurple
+                i % 4 == 2 -> c1
+                i % 4 == 0 && i > 0 -> c2
+                else -> c0
             }
-            drawCircle(c, 2.5f * dp * s, Offset(cx + BurstX[i] * dp * m, cy + BurstY[i] * dp * m), alpha = o)
+            drawCircle(c, radius, center, alpha = particleAlpha)
         }
     }
 
@@ -675,8 +751,9 @@ private val Side = androidx.compose.ui.unit.Dp(1f)
 
 private const val Top = 0.999f
 
-/** 离默认值多近时吸住（占全程的比例） */
+/** 离默认值多近时吸住 / 挣脱（占全程的比例） */
 private const val DetentPull = 0.025f
+private const val DetentPullOut = 0.033f
 
 /** 按下时拇指 28 → 32 */
 private const val PressedScale = 32f / 28f

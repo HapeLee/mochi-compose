@@ -73,6 +73,7 @@ import ui.feice.mochi.demo.common.DemoPage
 import ui.feice.mochi.demo.common.DemoSection
 import ui.feice.mochi.demo.common.Glyph
 import ui.feice.mochi.demo.common.demoItem
+import ui.feice.mochi.demo.tr
 import ui.feice.mochi.effect.content.MochiBlurText
 import ui.feice.mochi.effect.content.MochiBlurVisibility
 import ui.feice.mochi.effect.content.MochiDrawIcon
@@ -81,8 +82,8 @@ import ui.feice.mochi.effect.content.mochiBounce
 import ui.feice.mochi.effect.elastic.mochiPressDeform
 import ui.feice.mochi.icons.MochiIconInfo
 import ui.feice.mochi.icons.MochiIconStyle
-import ui.feice.mochi.icons.MochiIonicon
-import ui.feice.mochi.icons.MochiIonicons
+import ui.feice.mochi.icons.MochiLucide
+import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.list.LocalMochiListItemSpacing
 import ui.feice.mochi.list.MochiIndexBar
 import ui.feice.mochi.list.MochiIndexBarDefaults
@@ -93,7 +94,7 @@ import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
 
-/** 内置图标：mochi-icons 的全套 Ionicons，可搜索、按分类筛选、按字母跳转。 */
+/** 内置图标：mochi-icons 的全套 Lucide 图标，可搜索、按分类筛选、按字母跳转。 */
 @Composable
 fun IconsPage(entry: CatalogEntry, modifier: Modifier = Modifier) {
     val cs = MochiTheme.colorScheme
@@ -106,7 +107,7 @@ fun IconsPage(entry: CatalogEntry, modifier: Modifier = Modifier) {
 
     // 目录第一次读资源要几十毫秒，放到后台
     var catalog by remember { mutableStateOf<List<MochiIconInfo>?>(null) }
-    LaunchedEffect(Unit) { catalog = withContext(Dispatchers.IO) { MochiIonicons.catalog(context) } }
+    LaunchedEffect(Unit) { catalog = withContext(Dispatchers.IO) { MochiLucide.catalog(context) } }
 
     var query by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableIntStateOf(0) }
@@ -115,16 +116,15 @@ fun IconsPage(entry: CatalogEntry, modifier: Modifier = Modifier) {
 
     val catalogByName = remember(catalog) { catalog?.associateBy { it.name }.orEmpty() }
     val results = remember(catalog, query, category) {
-        val all = catalog.orEmpty().filter { Categories[category].matches(it.name) }
-        MochiIonicons.search(all, query)
+        val selected = Categories[category]
+        val all = catalog.orEmpty().filter { selected.matches(it.name) }
+        MochiLucide.search(all, query)
     }
-    // 品牌图标都以 logo- 开头，单独成组放最后
     val sections = remember(results, query) {
         if (query.isNotBlank()) {
-            listOf("结果" to results)
+            listOf(tr("结果") to results)
         } else {
-            val (brands, others) = results.partition { it.name.startsWith("logo-") }
-            others.groupBy { it.name.first().uppercase() }.toList() + listOfNotNull(brands.takeIf { it.isNotEmpty() }?.let { "品牌" to it })
+            results.groupBy { it.name.first().uppercase() }.toList()
         }
     }
     val columns = ((LocalConfiguration.current.screenWidthDp - 32 - 20) / 68).coerceIn(4, 8)
@@ -137,7 +137,7 @@ fun IconsPage(entry: CatalogEntry, modifier: Modifier = Modifier) {
         var i = gridStart
         sectionRows.map { (_, _, rows) -> i.also { i += 1 + rows.size } }
     }
-    val letters = remember(sections) { sections.map { if (it.first == "品牌") "#" else it.first }.toImmutableList() }
+    val letters = remember(sections) { sections.map { it.first }.toImmutableList() }
     val showIndex by remember(query) { derivedStateOf { query.isBlank() && list.firstVisibleItemIndex >= gridStart - 1 } }
     val cellLabelStyle = remember(ts.labelSmall) { ts.labelSmall.copy(textAlign = TextAlign.Center) }
     val onPickIcon = remember(sheet) {
@@ -160,7 +160,12 @@ fun IconsPage(entry: CatalogEntry, modifier: Modifier = Modifier) {
         demoItem(key = "try") { TryIt(picked, onNext = { picked = catalog?.random()?.name ?: picked }) }
         demoItem(key = "filter") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                MochiSearchBar(query, { query = it }, placeholder = "搜索 ${catalog?.size ?: ""} 个图标，中英文都行")
+                val total = catalog?.size?.toString().orEmpty()
+                MochiSearchBar(
+                    query,
+                    { query = it },
+                    placeholder = tr("搜索 $total 个图标，中英文都行", "Search $total icons", "Busca entre $total iconos"),
+                )
                 MochiChipGroup(contentPadding = PaddingValues(0.dp), bleed = 16.dp) {
                     Categories.forEachIndexed { i, c -> MochiChip(c.title, selected = category == i, onClick = { category = i }) }
                 }
@@ -170,26 +175,27 @@ fun IconsPage(entry: CatalogEntry, modifier: Modifier = Modifier) {
         if (catalog != null && results.isEmpty()) {
             demoItem(key = "empty") {
                 MochiEmptyState(
-                    "没有找到「$query」",
-                    message = "换个词试试：可以搜英文名（heart）、英文标签（love）或中文（喜欢）",
-                    icon = { MochiIonicon("search", tint = cs.onSurfaceVariant, size = 44.dp) },
+                    tr("没有找到「$query」", "No Results for “$query”", "Sin resultados para «$query»"),
+                    message = tr("换个词试试：可以搜英文名（heart）、英文标签（love）或中文（喜欢）"),
+                    icon = { MochiLucideIcon("search", tint = cs.onSurfaceVariant, size = 44.dp) },
                 )
             }
         }
         sectionRows.forEach { (title, count, rows) ->
             item(key = "h-$title", contentType = "header") {
-                MochiListSectionHeader(if (title == "结果") "$count 个结果" else title, Modifier.keepBelow(0.dp))
+                val header = if (title == tr("结果")) tr("$count 个结果", "Results ($count)", "Resultados ($count)") else title
+                MochiListSectionHeader(header, Modifier.keepBelow(0.dp))
             }
             iconRows(title, rows, columns, StyleValues[gridStyle], cellLabelStyle, reserveIndexBar = query.isBlank(), onPick = onPickIcon)
         }
         demoItem(key = "usage") {
-            DemoSection("用法") {
+            DemoSection(tr("用法")) {
                 Code(
-                    "MochiIonicon(\"heart\")\n" +
-                        "MochiIonicon(\"heart\", style = Filled)\n" +
-                        "MochiIonicon(\"chevron-forward\", optical = false)\n" +
-                        "MochiMorphIcon(rememberMochiIonicon(name)!!)\n" +
-                        "MochiIonicons.search(catalog, \"喜欢\")",
+                    "MochiLucideIcon(\"heart\")\n" +
+                        "MochiLucideIcon(\"heart\", style = Filled)\n" +
+                        "MochiLucideIcon(\"chevron-right\", optical = false)\n" +
+                        "MochiMorphIcon(rememberMochiLucideIcon(name)!!)\n" +
+                        "MochiLucide.search(catalog, \"喜欢\")",
                 )
             }
         }
@@ -197,7 +203,7 @@ fun IconsPage(entry: CatalogEntry, modifier: Modifier = Modifier) {
 
     IconSheet(sheet, picked, catalogByName[picked], onCopy = { code ->
         context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Mochi", code))
-        toast.show("已复制代码", subtitle = code)
+        toast.show(tr("已复制代码"), subtitle = code)
     })
     MochiToastHost(toast)
 }
@@ -215,10 +221,10 @@ private fun TryIt(name: String, onNext: () -> Unit) {
     var drawPass by remember { mutableIntStateOf(0) }
     var bounce by remember { mutableIntStateOf(0) }
     val fontWeight = FontWeight((weight + 1) * 100)
-    val vector = remember(name, style, weight) { MochiIonicons.vector(context, name, StyleValues[style], fontWeight) }
+    val vector = remember(name, style, weight) { MochiLucide.vector(context, name, StyleValues[style], fontWeight) }
     LaunchedEffect(name, style, weight) { drawPass = 0 }
 
-    DemoSection("试一试") {
+    DemoSection(tr("试一试")) {
         Box(
             Modifier
                 .fillMaxWidth()
@@ -258,9 +264,9 @@ private fun TryIt(name: String, onNext: () -> Unit) {
                 },
                 Modifier.weight(1f),
                 style = MochiButtonStyle.Tonal,
-            ) { Text("描绘") }
-            MochiButton({ bounce++ }, Modifier.weight(1f), style = MochiButtonStyle.Tonal) { Text("弹一下") }
-            MochiButton(onNext, Modifier.weight(1f), style = MochiButtonStyle.Tonal) { Text("换一个") }
+            ) { Text(tr("描绘")) }
+            MochiButton({ bounce++ }, Modifier.weight(1f), style = MochiButtonStyle.Tonal) { Text(tr("弹一下")) }
+            MochiButton(onNext, Modifier.weight(1f), style = MochiButtonStyle.Tonal) { Text(tr("换一个")) }
         }
     }
     MochiListCard {
@@ -269,9 +275,9 @@ private fun TryIt(name: String, onNext: () -> Unit) {
             onValueChange = { weight = it.roundToInt() },
             valueRange = 0f..8f,
             steps = 7,
-            title = "粗细",
+            title = tr("粗细"),
             valueText = WeightNames[weight],
-            supportingText = "列表行里自动取标题的字重",
+            supportingText = tr("列表行里自动取标题的字重"),
         )
     }
 }
@@ -344,7 +350,7 @@ private fun IconCell(name: String, style: MochiIconStyle, labelStyle: TextStyle,
                 .background(MochiDefaults.groupedContainer(), IconTileShape),
             contentAlignment = Alignment.Center,
         ) {
-            MochiIonicon(name, Modifier.mochiBounce(taps.takeIf { it > 0 }), style = style, tint = cs.onSurface, size = 28.dp)
+            MochiLucideIcon(name, Modifier.mochiBounce(taps.takeIf { it > 0 }), style = style, tint = cs.onSurface, size = 28.dp)
         }
         Text(
             name,
@@ -357,7 +363,7 @@ private fun IconCell(name: String, style: MochiIconStyle, labelStyle: TextStyle,
     }
 }
 
-/** 图标详情面板：复用外层已异步加载的 [info]，且矢量解析推迟到面板内容真正组合时执行 */
+/** 图标详情面板 */
 @Composable
 private fun IconSheet(state: MochiSheetState, name: String, info: MochiIconInfo?, onCopy: (String) -> Unit) {
     var style by rememberSaveable { mutableIntStateOf(0) }
@@ -365,11 +371,11 @@ private fun IconSheet(state: MochiSheetState, name: String, info: MochiIconInfo?
         val cs = MochiTheme.colorScheme
         val ts = MochiTheme.textStyles
         val context = LocalContext.current
-        val vector = remember(name, style) { MochiIonicons.vector(context, name, StyleValues[style]) }
+        val vector = remember(name, style) { MochiLucide.vector(context, name, StyleValues[style]) }
         val code = if (style == 0) {
-            "MochiIonicon(\"$name\")"
+            "MochiLucideIcon(\"$name\")"
         } else {
-            "MochiIonicon(\"$name\", style = MochiIconStyle.${StyleValues[style].name})"
+            "MochiLucideIcon(\"$name\", style = MochiIconStyle.${StyleValues[style].name})"
         }
         MochiSheetScaffold(
             header = {
@@ -378,7 +384,7 @@ private fun IconSheet(state: MochiSheetState, name: String, info: MochiIconInfo?
                     actions = {
                         MochiBarIconButton({
                             state.hide()
-                        }, Modifier.semantics { contentDescription = "关闭" }) { Glyph(DemoIcons.CLOSE, cs.onSurface) }
+                        }, Modifier.semantics { contentDescription = tr("关闭", "Close", "Cerrar") }) { Glyph(DemoIcons.CLOSE, cs.onSurface) }
                     },
                 )
             },
@@ -395,19 +401,17 @@ private fun IconSheet(state: MochiSheetState, name: String, info: MochiIconInfo?
             }
             MochiSegmentedControl(style, { style = it }, StyleNames, Modifier.fillMaxWidth())
             if (info != null) {
-                val missing = StyleValues.filterNot(info::has).map { StyleNames[StyleValues.indexOf(it)] }
                 Text(
                     buildString {
-                        append("中文关键词：").append(info.keywordsZh.joinToString("、"))
-                        if (info.tags.isNotEmpty()) append("\n英文标签：").append(info.tags.joinToString(", "))
-                        if (missing.isNotEmpty()) append("\n没有").append(missing.joinToString("、")).append("画法，用实心代替")
+                        append(tr("中文关键词：")).append(info.keywordsZh.joinToString("、"))
+                        if (info.tags.isNotEmpty()) append(tr("\n英文标签：")).append(info.tags.joinToString(", "))
                     },
                     style = ts.subhead,
                     color = cs.onSurfaceVariant,
                 )
             }
             Code(code)
-            MochiButton({ onCopy(code) }, Modifier.fillMaxWidth()) { Text("复制代码") }
+            MochiButton({ onCopy(code) }, Modifier.fillMaxWidth()) { Text(tr("复制代码")) }
         }
     }
 }
@@ -417,37 +421,38 @@ private class Category(val title: String, private val pattern: Regex?) {
     fun matches(name: String): Boolean = pattern?.containsMatchIn(name) ?: true
 }
 
-private val Categories = listOf(
-    Category("全部", null),
+private val Categories get() = listOf(
+    Category(tr("全部"), null),
     Category(
-        "箭头",
+        tr("箭头"),
         Regex(
-            "^(arrow|chevron|caret|return|swap|trending|expand|contract|resize|move|enter|exit|log-|open|reload|refresh|repeat|sync|shuffle|push)",
+            "(arrow|chevron|corner|move|rotate|refresh|repeat|shuffle|maximize|minimize|expand|shrink|log-|external-link|undo|redo|trending)",
         ),
     ),
     Category(
-        "媒体",
+        tr("媒体"),
         Regex(
-            "^(play|pause|stop|musical|volume|mic|videocam|film|camera|image|albums|radio-?$|recording|headset|disc|aperture|color|brush|easel|tv)",
+            "(play|pause|rewind|fast-forward|skip|eighth-note|sixteenth-note|audio|volume|mic|video|film|camera|image|gallery|radio|voicemail|headset|headphones|disc|aperture|palette|brush|paintbrush|presentation|tv)",
         ),
     ),
     Category(
-        "设备",
+        tr("设备"),
         Regex(
-            "^(phone|tablet|laptop|desktop|watch|print|hardware|server|battery|bluetooth|wifi|cellular|keypad|game|power|flashlight|calculator|save)",
+            "(smartphone|tablet|laptop|monitor|watch|printer|cpu|microchip|server|database|battery|bluetooth|wifi|signal|grip|gamepad|power|flashlight|calculator|save|hard-drive)",
         ),
     ),
-    Category("沟通", Regex("^(chat|mail|call|send|paper-plane|notifications|megaphone|share|at|people|person|link|unlink)")),
+    Category(tr("沟通"), Regex("(message|mail|phone|send|bell|megaphone|share|at-sign|user|link|contact)")),
     Category(
-        "天气",
-        Regex("^(sunny|moon|cloud|rainy|snow|thunderstorm|partly|umbrella|thermometer|water|flame|leaf|earth|planet|flower|rose)"),
+        tr("自然"),
+        Regex(
+            "(sun|moon|cloud|snow|umbrella|thermometer|droplet|wind|tornado|flame|leaf|sprout|flower|rose|tree|earth|orbit|mountain|waves)",
+        ),
     ),
-    Category("品牌", Regex("^logo-")),
 )
 
-private val StyleNames = persistentListOf("描边", "实心", "直角")
+private val StyleNames get() = persistentListOf(tr("描边"), tr("实心"), tr("直角"))
 private val StyleValues = listOf(MochiIconStyle.Outline, MochiIconStyle.Filled, MochiIconStyle.Sharp)
-private val WeightNames = listOf("极细", "纤细", "细", "常规", "中等", "半粗", "粗", "特粗", "极粗")
+private val WeightNames get() = listOf(tr("极细"), tr("纤细"), tr("细"), tr("常规"), tr("中等"), tr("半粗"), tr("粗"), tr("特粗"), tr("极粗"))
 
 private val TileSize = 56.dp
 private val IconTileShape = MochiRoundedRectangle(16.dp)

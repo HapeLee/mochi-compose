@@ -218,7 +218,8 @@ MochiListSection(header = "日程") {
 | `leading` | `(@Composable () -> Unit)?` | `null` | 行首图标插槽。 |
 | `enabled` | `Boolean` | `true` | 是否可交互。 |
 | `colors` | `MochiListColors` | `MochiListDefaults.colors()` | 列表行颜色配置。 |
-| `leadingStyle` | `MochiListLeadingStyle` | `MochiListLeadingStyle.Tile` | 行首图标布局样式（`Tile` 为 `28.dp` 图标块，`Symbol` 为 `24.dp` 符号槽）。 |
+| `leadingStyle` | `MochiListLeadingStyle` | `MochiListLeadingStyle.Symbol` | 行首图标布局样式（默认 `Symbol` 为 `24.dp` 符号槽；`Tile` 为 `28.dp` 彩色图标块）。 |
+| `leadingSize` | `Dp` | `MochiListDefaults.LeadingSize` | `Tile` 模式下行首图标块的边长（默认 `28.dp`）。 |
 | `titleTrailing` | `(@Composable () -> Unit)?` | `null` | 紧随标题文字右侧的附加内容插槽。 |
 
 ### `MochiDate` 与 `MochiTime`
@@ -252,4 +253,4 @@ MochiListSection(header = "日程") {
 
 ### 区域列序与边界收敛
 
-在中文、日文、韩文（`zh` / `ja` / `ko`）环境下，`MochiTimePicker` 将「上午/下午」列置于小时列左侧，`MochiDatePicker` 按「年、月、日」顺序排列；其他语言环境下「AM/PM」置于分钟列右侧，日期按「月、日、年」排列。`MochiDatePicker` 的月列与日列支持循环滚动，超出当月天数（如 2 月 30 日、4 月 31 日）或超出 `min..max` 边界的项以 `disabledContent` 变灰显示，停稳后自动收敛并回滚到当月月末或有效边界。
+在中文、日文、韩文（`zh` / `ja` / `ko`）环境下，`MochiTimePicker` 将「上午/下午」列置于小时列左侧，`MochiDatePicker` 按「年、月、日」顺序排列；其他语言环境下「AM/PM」置于分钟列右侧。非中日韩语言环境的日期列序根据 Android 对应区域的 `yMd` 格式确定：日位于月之前时按「日、月、年」排列（如西班牙语、英国英语），否则按「月、日、年」排列（如美国英语）。`MochiDatePicker` 的月列与日列支持循环滚动，超出当月天数（如 2 月 30 日、4 月 31 日）或超出 `min..max` 边界的项以 `disabledContent` 变灰显示，停稳后自动收敛并回滚到当月月末或有效边界。

@@ -33,7 +33,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
@@ -64,12 +63,13 @@ import ui.feice.mochi.effect.glow.MochiGlowSpec
 import ui.feice.mochi.effect.glow.MochiGlowState
 import ui.feice.mochi.effect.glow.drawGlow
 import ui.feice.mochi.effect.shadow.drawMochiShadow
+import ui.feice.mochi.haptic.rememberMochiFeedback
 import ui.feice.mochi.shape.G2PathCache
 import ui.feice.mochi.shape.mochiConcentricOutline
+import ui.feice.mochi.sound.MochiSoundCue
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.utils.MochiHapticProfile
-import ui.feice.mochi.utils.MochiHaptics
 import ui.feice.mochi.utils.lerp
 import ui.feice.mochi.utils.smoothstep
 
@@ -103,7 +103,7 @@ public data class MochiSegmentedBehavior(
     val gel: Float = 0.6f,
     val trail: Float = 0.55f,
     val pressScale: Float = 1.14f,
-    val hapticProfile: MochiHapticProfile = MochiHapticProfile.IosLike,
+    val hapticProfile: MochiHapticProfile = MochiHapticProfile.Inherit,
 )
 
 public object MochiSegmentedDefaults {
@@ -135,7 +135,7 @@ public object MochiSegmentedDefaults {
         gel: Float = 0.6f,
         trail: Float = 0.55f,
         pressScale: Float = 1.14f,
-        hapticProfile: MochiHapticProfile = MochiHapticProfile.IosLike,
+        hapticProfile: MochiHapticProfile = MochiHapticProfile.Inherit,
     ): MochiSegmentedBehavior = MochiSegmentedBehavior(height, segmentPadding, gel, trail, pressScale, hapticProfile)
 }
 
@@ -160,11 +160,11 @@ public fun MochiSegmentedControl(
 ) {
     val n = items.size
     if (n == 0) return
-    val view = LocalView.current
     val density = LocalDensity.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val reduce = mochiReduceMotion()
-    val haptics = remember(view, behavior.hapticProfile) { MochiHaptics(view, behavior.hapticProfile) }
+    val feedback = rememberMochiFeedback(behavior.hapticProfile)
+    val currentFeedback by rememberUpdatedState(feedback)
     val clampedInitial = selectedIndex.coerceIn(0, n - 1)
     val state = remember { TabBarState(clampedInitial.toFloat()) }
     val current by rememberUpdatedState(clampedInitial)
@@ -185,7 +185,6 @@ public fun MochiSegmentedControl(
     val currentPressScale by rememberUpdatedState(behavior.pressScale)
     val maxShift = with(density) { Offset(4.dp.toPx(), 2.dp.toPx()) }
     val alpha = if (enabled) 1f else MochiDefaults.DisabledAlpha
-    val hasOffset by remember(state) { derivedStateOf { state.offset != Offset.Zero } }
     val transitioning by remember(state) {
         derivedStateOf { state.held || abs(state.pos - current) > 0.001f || abs(state.vel) > 0.01f }
     }
@@ -193,12 +192,11 @@ public fun MochiSegmentedControl(
     val selectedStyle = remember(style) { style.copy(fontWeight = FontWeight.SemiBold) }
 
     SideEffect {
-        dims.glow?.spec = glowSpec
-        dims.trackGlow?.spec = glowSpec
+        dims.syncGlowSpecs(glowSpec)
     }
 
-    LaunchedEffect(state, n, hPx) {
-        state.run(n, { current }, haptics, { Size(dims.width.coerceAtLeast(1f), hPx) }, maxShift)
+    LaunchedEffect(state, n, hPx, feedback) {
+        state.run(n, { current }, { currentFeedback.tick() }, { Size(dims.width.coerceAtLeast(1f), hPx) }, maxShift)
     }
 
     fun slot(x: Float, isRtl: Boolean): Rect {
@@ -237,7 +235,7 @@ public fun MochiSegmentedControl(
                 drawPath(tp, colors.track)
                 val tg = dims.trackGlow
                 if (tg != null && tg.intensity > 0.01f) {
-                    drawGlow(tg, Outline.Generic(tp), tg.center, intensityScale = 0.5f)
+                    drawGlow(tg, Outline.Generic(tp), tg.center, intensityScale = 0.5f, base = colors.track)
                 }
                 // 选中块的投影：和开关拇指同一档（contact）的软影，不是错开一层的实心影（那样边上是一道硬线）；
                 // 阴影色按拇指默认阴影色的浓度（22%）
@@ -247,7 +245,7 @@ public fun MochiSegmentedControl(
                 drawPath(p, colors.thumb)
                 val g = dims.glow
                 if (g != null && g.intensity > 0.01f) {
-                    drawGlow(g, Outline.Generic(p), g.center)
+                    drawGlow(g, Outline.Generic(p), g.center, base = colors.thumb)
                 }
             }
             .mochiPointerInput(enabled, n, rtl) {
@@ -260,15 +258,16 @@ public fun MochiSegmentedControl(
                         return (localX - currentPadPx - dims.seg / 2f) / dims.seg
                     }
                     val at = indexAt(down.position.x)
+                    val startPos = state.pos
                     // 按在选中块上：拿起来拖；按在别的段上：松手再滑过去（iOS 的做法）
-                    val onThumb = abs(at - state.pos) < 0.5f
+                    val onThumb = abs(at - startPos) < 0.5f
                     if (onThumb) down.consume()
                     val trackGlow = dims.obtainTrackGlow(currentGlowSpec, scope)
                     val trackR = MochiGlowDefaults.radius(Size(dims.width, currentHPx), this)
                     scope.launch { trackGlow.press(down.position, trackR) }
                     val thumbGlow = if (onThumb) dims.obtainGlow(currentGlowSpec, scope) else null
                     if (onThumb) {
-                        state.finger = at
+                        state.finger = startPos
                         state.drag = Offset.Zero
                         state.held = true
                         scope.launch {
@@ -279,8 +278,10 @@ public fun MochiSegmentedControl(
                         dims.pressed = at.roundToInt().coerceIn(0, n - 1)
                     }
                     var released = false
+                    var draggedThumb = false
                     var cancelledByScroll = false
                     var last = down.position
+                    val slop = viewConfiguration.touchSlop
                     try {
                         while (true) {
                             val e = awaitPointerEvent()
@@ -292,18 +293,20 @@ public fun MochiSegmentedControl(
                             }
                             last = ch.position
                             if (onThumb) {
-                                state.finger = indexAt(ch.position.x)
-                                state.drag = Offset(
-                                    ch.position.x - down.position.x,
-                                    ch.position.y - down.position.y,
-                                )
+                                val dx = ch.position.x - down.position.x
+                                val dy = ch.position.y - down.position.y
+                                if (!draggedThumb && abs(dx) > slop) {
+                                    draggedThumb = true
+                                }
+                                state.finger = startPos + (indexAt(ch.position.x) - at)
+                                state.drag = Offset(dx, dy)
                                 thumbGlow?.moveTo(ch.position)
                                 trackGlow.moveTo(ch.position)
                                 ch.consume()
                             } else {
                                 val dx = ch.position.x - down.position.x
                                 val dy = ch.position.y - down.position.y
-                                if (ch.isConsumed || (abs(dy) > viewConfiguration.touchSlop && abs(dy) > abs(dx))) {
+                                if (ch.isConsumed || (abs(dy) > slop && abs(dy) > abs(dx))) {
                                     // 按在别的段上开始纵向滚页面时放手，不卡住外层滚动
                                     cancelledByScroll = true
                                     break
@@ -316,7 +319,11 @@ public fun MochiSegmentedControl(
                         scope.launch { trackGlow.release() }
                         dims.pressed = -1
                         if (onThumb) {
-                            val target = state.finger.roundToInt().coerceIn(0, n - 1)
+                            val target = if (draggedThumb) {
+                                state.finger.roundToInt().coerceIn(0, n - 1)
+                            } else {
+                                current
+                            }
                             state.release(if (released) target else null)
                             thumbGlow?.markReleased()
                             scope.launch { thumbGlow?.release() }
@@ -329,7 +336,7 @@ public fun MochiSegmentedControl(
                         val inside = last.y in -currentHPx * 0.5f..currentHPx * 1.5f && last.x in 0f..dims.width
                         val target = indexAt(last.x).roundToInt().coerceIn(0, n - 1)
                         if (inside && target != current) {
-                            haptics.tick()
+                            currentFeedback.perform(MochiSoundCue.Selection)
                             currentOnSelect(target)
                         }
                     }
@@ -337,21 +344,14 @@ public fun MochiSegmentedControl(
             },
         content = {
             items.forEachIndexed { i, label ->
-                val pressedSegment = dims.pressed == i && i != current
                 Box(
                     Modifier
-                        .then(
-                            if (hasOffset || pressedSegment) {
-                                Modifier.graphicsLayer {
-                                    // 跟着轨道一起挪；按住别的段时那段变淡一点
-                                    translationX = state.offset.x
-                                    translationY = state.offset.y
-                                    this.alpha = if (dims.pressed == i && i != current) 0.55f else 1f
-                                }
-                            } else {
-                                Modifier
-                            },
-                        )
+                        // 固定保留 graphicsLayer 节点，避免按压态增删外层 Coordinator 重置子项 placement 至 (0, 0)
+                        .graphicsLayer {
+                            translationX = state.offset.x
+                            translationY = state.offset.y
+                            this.alpha = if (dims.pressed == i && i != current) 0.55f else 1f
+                        }
                         .semantics(mergeDescendants = true) {
                             role = Role.Tab
                             selected = i == selectedIndex
@@ -359,6 +359,9 @@ public fun MochiSegmentedControl(
                                 disabled()
                             } else {
                                 onClick {
+                                    if (i != current) {
+                                        currentFeedback.perform(MochiSoundCue.Selection)
+                                    }
                                     currentOnSelect(i)
                                     true
                                 }
@@ -375,6 +378,7 @@ public fun MochiSegmentedControl(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             softWrap = false,
+                            minFontScale = SegmentMinFontScale,
                         )
                     } else {
                         // 两层文字交叉淡入淡出：普通 / 选中（加粗），粗细跟着选中块的位置连续变化（iOS：13pt，选中 Semibold）
@@ -385,6 +389,7 @@ public fun MochiSegmentedControl(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             softWrap = false,
+                            minFontScale = SegmentMinFontScale,
                             modifier = Modifier.graphicsLayer { this.alpha = 1f - (1f - abs(state.pos - i)).coerceIn(0f, 1f) },
                         )
                         Text(
@@ -394,6 +399,7 @@ public fun MochiSegmentedControl(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             softWrap = false,
+                            minFontScale = SegmentMinFontScale,
                             modifier = Modifier.graphicsLayer { this.alpha = (1f - abs(state.pos - i)).coerceIn(0f, 1f) },
                         )
                     }
@@ -415,7 +421,10 @@ public fun MochiSegmentedControl(
         val seg = ((w - pad * 2).toFloat() / n).coerceAtLeast(0f)
         dims.width = w.toFloat()
         dims.seg = seg
-        val ps = measurables.map { it.measure(loose.copy(maxWidth = seg.roundToInt().coerceAtLeast(0))) }
+        val segPx = seg.roundToInt().coerceAtLeast(0)
+        val innerPad = min(SegmentInnerHorizontalPadding.roundToPx(), segPx / 4)
+        val labelMaxW = (segPx - innerPad * 2).coerceAtLeast(0)
+        val ps = measurables.map { it.measure(loose.copy(maxWidth = labelMaxW)) }
         val isRtl = layoutDirection == LayoutDirection.Rtl
         layout(w, h) {
             ps.forEachIndexed { i, p ->
@@ -428,6 +437,8 @@ public fun MochiSegmentedControl(
 
 /** 轨道里的内边距（选中块离轨道边的距离；圆角同心） */
 private val Pad = 2.dp
+private val SegmentInnerHorizontalPadding = 6.dp
+private const val SegmentMinFontScale = 0.8f
 
 @Stable
 private class SegmentDims {
@@ -444,13 +455,20 @@ private class SegmentDims {
     private var thumbPathCache: G2PathCache? = null
     private var trackPathCache: G2PathCache? = null
 
+    fun syncGlowSpecs(spec: MochiGlowSpec) {
+        glow?.spec = spec
+        trackGlow?.spec = spec
+    }
+
     fun obtainGlow(spec: MochiGlowSpec, scope: CoroutineScope): MochiGlowState {
         val existing = glow
         if (existing != null) {
             existing.spec = spec
             return existing
         }
-        return MochiGlowState(spec, pointer = null, followScope = scope).also { glow = it }
+        return MochiGlowState(spec, pointer = null, followScope = scope).also {
+            glow = it
+        }
     }
 
     fun obtainTrackGlow(spec: MochiGlowSpec, scope: CoroutineScope): MochiGlowState {
@@ -459,7 +477,9 @@ private class SegmentDims {
             existing.spec = spec
             return existing
         }
-        return MochiGlowState(spec, pointer = null, followScope = scope).also { trackGlow = it }
+        return MochiGlowState(spec, pointer = null, followScope = scope).also {
+            trackGlow = it
+        }
     }
 
     fun obtainThumbPath(): G2PathCache = thumbPathCache ?: G2PathCache().also { thumbPathCache = it }

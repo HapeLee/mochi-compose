@@ -70,6 +70,7 @@ internal fun GlassBlobs(
     reach: () -> Float = fuse,
     recipeSide: (() -> Float?)? = null,
     shadowScale: () -> Float = { 1f },
+    darkAmount: (() -> Float)? = null,
 ) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
         // 没有着色器，玻璃节点不会按并集裁形状：每块单独一块
@@ -83,6 +84,7 @@ internal fun GlassBlobs(
                     alpha = { if (blobs().visibleAt(i) == null) 0f else alpha() },
                     cornerRadiusPx = { blobs().visibleAt(i)?.cornerRadius ?: 0f },
                     shadowScale = shadowScale,
+                    darkAmount = darkAmount,
                 )
             }
         }
@@ -130,6 +132,7 @@ internal fun GlassBlobs(
             },
             recipeSide = recipeSide,
             shadowScale = shadowScale,
+            darkAmount = darkAmount,
         )
     }
 }

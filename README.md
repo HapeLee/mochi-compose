@@ -13,14 +13,14 @@
 </p>
 
 <p align="center">
-  English · <a href="README.zh-CN.md">简体中文</a> · <a href="https://github.com/feice11/mochi-compose/releases/latest">Demo APK</a> · <a href="CHANGELOG.md">Changelog</a>
+  English · <a href="README.zh-CN.md">简体中文</a> · <a href="https://github.com/feice11/mochi-compose/releases/latest">Demo APK</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="https://t.me/mochicompose">Telegram</a>
 </p>
 
 <p align="center">
   <a href="https://afdian.com/a/feice"><img src="docs/assets/sponsor-en.svg" alt="Sponsor Mochi on afdian" height="68"></a>
 </p>
 
-Mochi is a Jetpack Compose UI library for Android. Color and typography follow Material 3 Expressive; interaction and motion follow iOS 26. Controls stretch toward the touch point, menus expand from their trigger buttons, and page transitions use interruptible springs with predictive back. Mochi has no dependency on `material3`.
+Mochi is a Jetpack Compose UI library for Android. Color and typography follow Material 3 Expressive; interaction and motion follow iOS 26. Controls stretch toward the touch point, menus expand from their trigger buttons, page transitions use interruptible springs with predictive back, and `MochiHaptic` routes physical haptics across Xiaomi HyperOS, RichTap `.he`, Android 16 envelopes, and multi-primitive composition. Mochi has no dependency on `material3`.
 
 <table>
   <tr>
@@ -31,6 +31,8 @@ Mochi is a Jetpack Compose UI library for Android. Color and typography follow M
   </tr>
 </table>
 
+In the demo, choose **Theme → Language** to switch between English, Español and 简体中文. In Components, Effects or Navigation, open the view menu next to Search to choose grid or list. Search also finds examples and presets, such as Siri or Aurora. Open **About → What’s New** for the changes or **About → Integration Guide** for copyable Compose examples.
+
 ## Installation
 
 ```kotlin
@@ -38,7 +40,7 @@ dependencies {
     implementation("io.github.feice11:mochi-compose:0.3.0")
 
     // Optional modules
-    implementation("io.github.feice11:mochi-icons:0.3.0")   // Ionicons vector set
+    implementation("io.github.feice11:mochi-icons:0.3.0")   // Lucide vector icon set
     implementation("io.github.feice11:mochi-ios:0.3.0")     // iOS appearance
     implementation("io.github.feice11:mochi-nothing:0.3.0") // Nothing appearance
 }
@@ -74,18 +76,18 @@ Liquid glass is configured once at the theme root. Components read `MochiTheme.m
 MochiTheme(colors = colors, materials = mochiGlassMaterials()) { /* ... */ }
 ```
 
-To bootstrap a new app, copy [MochiAppStarter.kt](example/src/main/java/ui/feice/mochi/starter/MochiAppStarter.kt), a runnable three-screen starter with theme, navigation, source-card transitions, and shared toolbars wired up. Read the [application integration guide](docs/guide/application-integration.md) for architecture and component rules, or pass [llms.txt](llms.txt) to coding assistants.
+To bootstrap a new app, copy [MochiAppStarter.kt](example/src/main/java/ui/feice/mochi/starter/MochiAppStarter.kt), a runnable three-screen starter demonstrating an unboxed primary action stage, a grouped list, and a card-free detail page with theme, navigation, source-card transitions, and shared toolbars wired up. Read the [application integration guide](docs/guide/application-integration.md) for composition and component guidelines, or pass [llms.txt](llms.txt) to coding assistants.
 
 ## Components
 
-- Controls: [buttons, button groups and download button](docs/components/button.md), [chips](docs/components/chip.md), [segmented control](docs/components/segmented.md), [switch](docs/components/switch.md), [slider](docs/components/slider.md), [intensity slider](docs/components/intensity-slider.md), [stepper](docs/components/stepper.md), [text field](docs/components/textfield.md)
-- Menus and overlays: [dropdown](docs/components/dropdown.md), [context menu](docs/components/context-menu.md), [popover, confirmations and radial menu](docs/components/popover.md), [dialog](docs/components/dialog.md), [toast](docs/components/toast.md), [sheet](docs/components/sheet.md)
-- Lists and toolbars: [grouped list, editing and index bar](docs/components/list.md), [pull to refresh, empty state and loading](docs/components/refresh.md), [bottom, floating and keyboard toolbars](docs/components/toolbar.md)
+- Controls: [buttons, button groups and download button](docs/components/button.md), [chips](docs/components/chip.md), [segmented control](docs/components/segmented.md), [switch](docs/components/switch.md), [slider](docs/components/slider.md), [intensity slider](docs/components/intensity-slider.md), [stepper](docs/components/stepper.md), [text field](docs/components/textfield.md), [composer bar and attachment trays](docs/components/composer-bar.md), [passcode and keypad](docs/components/passcode.md)
+- Menus and overlays: [dropdown](docs/components/dropdown.md), [context menu and long-press preview](docs/components/context-menu.md), [edit menu and text toolbar](docs/components/edit-menu.md), [popover, confirmations and radial menu](docs/components/popover.md), [dialog](docs/components/dialog.md), [toast and banner notification](docs/components/toast.md), [sheet](docs/components/sheet.md), [share and activity sheet](docs/components/share-sheet.md), [browser sheet](docs/components/browser-sheet.md)
+- Lists and toolbars: [grouped list, editing and index bar](docs/components/list.md), [pull to refresh, empty state and wavy progress](docs/components/refresh.md), [bottom, floating and keyboard toolbars](docs/components/toolbar.md)
 - Pickers: [wheel, date and time](docs/components/picker.md), [calendar](docs/components/calendar.md), [color picker](docs/components/color-picker.md), [selection cards](docs/components/select-frame.md)
-- Display: [carousel and page control](docs/components/pager.md), [badges, avatars and gauges](docs/components/badge.md), [icons](docs/components/icons.md), [expressive shapes and morphing](docs/components/shapes.md)
-- Navigation: [large title and search](docs/components/navbar.md), [tab bar](docs/components/tabbar.md), [sidebar](docs/components/sidebar.md), [page transitions and predictive back](docs/guide/navigation.md)
+- Display: [carousel and page control](docs/components/pager.md), [card stack](docs/components/card-stack.md), [badges, avatars and gauges](docs/components/badge.md), [charts](docs/components/chart.md), [icons](docs/components/icons.md), [symbol effects](docs/components/symbol-effects.md), [expressive shapes and morphing](docs/components/shapes.md)
+- Navigation and scroll: [large title and search](docs/components/navbar.md), [tab bar](docs/components/tabbar.md), [sidebar](docs/components/sidebar.md), [scroll indicator, scroll transition and stretchy header](docs/components/scroll-effects.md), [page transitions and predictive back](docs/guide/navigation.md)
 
-Guides: [design philosophy](docs/guide/philosophy.md), [design principles](docs/guide/design-principles.md), [theme and materials](docs/guide/theme.md), [effects](docs/guide/effects.md), [content transitions](docs/guide/content-transitions.md), [overscroll](docs/guide/overscroll.md), [haptics](docs/guide/haptics.md), [iOS appearance](docs/guide/ios-theme.md), [Nothing appearance](docs/guide/nothing-theme.md), [HDR highlights](docs/guide/hdr.md), [compatibility](docs/guide/compatibility.md).
+Guides: [design philosophy](docs/guide/philosophy.md), [design principles](docs/guide/design-principles.md), [theme and materials](docs/guide/theme.md), [effects](docs/guide/effects.md), [content transitions](docs/guide/content-transitions.md), [overscroll](docs/guide/overscroll.md), [haptics](docs/guide/haptics.md), [iOS appearance](docs/guide/ios-theme.md), [Nothing appearance](docs/guide/nothing-theme.md), [compatibility](docs/guide/compatibility.md).
 
 ## Compatibility
 
@@ -96,6 +98,7 @@ Android only, `minSdk` 23. Visual effects degrade cleanly on earlier Android ver
 | Liquid glass | Android 13 (API 33, AGSL) | Android 12: system blur with face color matrix. Android 11 and lower: solid color |
 | Metaballs, procedural shadows, color blending | Android 13 (`RuntimeShader`) | Separate continuous-corner shapes |
 | Content blur, progressive blur, dynamic color | Android 12 (`RenderEffect` / Monet) | Alpha and scale transitions; palette generated from seed color |
+| Adaptive haptics (`MochiHaptic`) | Xiaomi HyperOS crisp haptics, RichTap / IEEE 2861.3 `HapticPlayer`, Android 16 (API 36) envelopes & resonant sweeps | Android 11–15: `Composition` primitives; earlier versions or without `VIBRATE` permission: `View` haptics (ERM rotor motors mute micro-ticks) |
 
 Disabling animations in system Developer Options turns off spring overshoot and elastic stretch effects automatically. Apps can also override `LocalMochiReduceMotion`.
 
@@ -123,6 +126,10 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting pull requests.
   </picture>
 </a>
 
+## Community
+
+Questions, feedback and showcase: join [Mochi Community](https://t.me/mochicompose) on Telegram.
+
 ## Sponsors
 
 Mochi is maintained independently in spare time. If it saves you engineering effort, consider supporting development on [afdian](https://afdian.com/a/feice). The sponsor roster below updates daily.
@@ -143,6 +150,9 @@ Mochi is maintained independently in spare time. If it saves you engineering eff
     <td align="center"><img src="https://pic1.afdiancdn.com/user/1196f4a204ce11ec8d8352540025c377/avatar/2f8aa601052af3bffa965295ee9b8e3e_w853_h853_s31.jpg?imageView2/1/w/120/h/120" width="64" height="64" alt="小蜂-MCsmallbee"><br><sub>小蜂-MCsmallbee</sub></td>
     <td align="center"><img src="https://pic1.afdiancdn.com/user/cf3db9307fd911ef9dad52540025c377/avatar/b466f6da7c8e05cdd04f54186f320d9c_w1254_h1254_s1206.png?imageView2/1/w/120/h/120" width="64" height="64" alt="洛茜不嘻嘻"><br><sub>洛茜不嘻嘻</sub></td>
     <td align="center"><img src="https://pic1.afdiancdn.com/default/avatar/avatar-yellow.png?imageView2/1/w/120/h/120" width="64" height="64" alt="爱发电用户_wtBf"><br><sub>爱发电用户_wtBf</sub></td>
+    <td align="center"><img src="https://pic1.afdiancdn.com/user/1a173b46eb2d11f19e1d52540025c377/avatar/d1e6cd8f2201c2bc4cb5e60d8ddce480_w1064_h1064_s538.jpeg?imageView2/1/w/120/h/120" width="64" height="64" alt="夜里种花白天开"><br><sub>夜里种花白天开</sub></td>
+    <td align="center"><img src="https://pic1.afdiancdn.com/user/user_upload_osl/9a65584b310246ad7657d7b685d36b81_w132_h132_s2.jpeg?imageView2/1/w/120/h/120" width="64" height="64" alt="锅锅头吉吉"><br><sub>锅锅头吉吉</sub></td>
+    <td align="center"><img src="https://pic1.afdiancdn.com/default/avatar/avatar-purple.png?imageView2/1/" width="64" height="64" alt="爱发电用户_80836"><br><sub>爱发电用户_80836</sub></td>
   </tr>
 </table>
 <!-- sponsors:end -->
@@ -155,7 +165,7 @@ Mochi is maintained independently in spare time. If it saves you engineering eff
 - [liquid.refract.im](https://liquid.refract.im/launch/): WebGL liquid glass shader and recipe source (ported with permission)
 - [Bear](https://github.com/mif9499): rolling counter digit transitions
 - [miuix](https://github.com/compose-miuix-ui/miuix): project and API conventions
-- [Ionicons](https://ionic.io/ionicons) (MIT): icon artwork for `mochi-icons`
+- [Lucide](https://lucide.dev) (ISC): icon artwork for `mochi-icons`
 
 ## License
 

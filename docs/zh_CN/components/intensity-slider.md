@@ -1,6 +1,6 @@
 # MochiIntensitySlider
 
-位于 `ui.feice.mochi.basic` 包。面向推理强度、效果强度、通透度等单向递增量设计的胶囊强度滑条，支持无级连续调节与离散分档两种模式。组件尺寸、缓动曲线与高值着色器提取自 Codex 26.1013 桌面端 `ModelPickerPowerSliderImpl`，属于正文内控件，不使用液态玻璃材质。
+位于 `ui.feice.mochi.basic` 包。面向推理强度、效果强度、通透度等单向递增量设计的胶囊强度滑条，支持无级连续调节与离散分档两种模式。组件尺寸、缓动曲线与高值着色器提取自 Codex 26.1013 桌面端 `ModelPickerPowerSliderImpl`。拇指在静止时为实色。在 Android 13 及更高版本中，iOS 主题开启液态玻璃与折射时，按住或拖动拇指即可透过镜面看到下方的强度轨道。
 
 ## 基本用法
 
@@ -13,15 +13,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import ui.feice.mochi.basic.MochiIntensitySlider
-import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.icons.MochiLucideIcon
 
 // 无级连续调节（带两端图标与 0.5 默认吸附点）
 var power by remember { mutableFloatStateOf(0.5f) }
 MochiIntensitySlider(
     value = power,
     onValueChange = { power = it },
-    startIcon = { tint -> MochiIonicon("sparkles", size = 18.dp, tint = tint) },
-    endIcon = { tint -> MochiIonicon("flash", size = 18.dp, tint = tint) },
+    startIcon = { tint -> MochiLucideIcon("sparkles", size = 18.dp, tint = tint) },
+    endIcon = { tint -> MochiLucideIcon("zap", size = 18.dp, tint = tint) },
 )
 
 // 离散分档：共 5 档，value 取值为 档位索引 / 4f

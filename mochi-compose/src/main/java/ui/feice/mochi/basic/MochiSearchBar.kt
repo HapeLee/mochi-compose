@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -51,6 +52,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
+import ui.feice.mochi.R
 import ui.feice.mochi.anim.MochiMotionTokens
 import ui.feice.mochi.basic.parts.mochiPointerInput
 import ui.feice.mochi.effect.glass.GlassRole
@@ -80,9 +82,9 @@ public fun MochiSearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    placeholder: String = "搜索",
+    placeholder: String = stringResource(R.string.mochi_search),
     /** 右边 ✕ 按钮的无障碍说明 */
-    cancelText: String = "取消",
+    cancelText: String = stringResource(R.string.mochi_cancel),
     onSearch: (String) -> Unit = {},
     onCancel: () -> Unit = {},
     /** 输入胶囊和取消钮的高度；和栏按钮（44dp）并排时传 [MochiButtonDefaults.BarItemSize]，上下边才对齐 */
@@ -90,6 +92,7 @@ public fun MochiSearchBar(
 ) {
     val cs = MochiTheme.colorScheme
     val ts = MochiTheme.textStyles
+    val feedback = MochiTheme.feedback
     var focused by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val requester = remember { FocusRequester() }
@@ -158,6 +161,7 @@ public fun MochiSearchBar(
                     )
                 }
                 // 清除按钮占位一直保留，只在原地缩放淡入淡出（固定位置的小按钮不随占位增长滑进来）
+                val clearLabel = stringResource(R.string.mochi_clear)
                 val clearState = animateFloatAsState(
                     if (query.isNotEmpty()) 1f else 0f,
                     if (query.isNotEmpty()) MochiMotionTokens.Pop else MochiMotionTokens.Settle,
@@ -170,8 +174,11 @@ public fun MochiSearchBar(
                         .then(
                             if (query.isNotEmpty()) {
                                 Modifier
-                                    .clickable(remember { MutableInteractionSource() }, indication = null) { onQueryChange("") }
-                                    .semantics { contentDescription = "清除" }
+                                    .clickable(remember { MutableInteractionSource() }, indication = null) {
+                                        feedback.perform(ui.feice.mochi.sound.MochiSoundCue.Light)
+                                        onQueryChange("")
+                                    }
+                                    .semantics { contentDescription = clearLabel }
                             } else {
                                 Modifier
                             },
@@ -246,12 +253,12 @@ internal fun MagnifierGlyph(color: Color, glyphSize: Dp = 18.dp) {
         Spacer(
             slot.drawWithCache {
                 val s = size.width
-                val strokeWidth = s * 0.11f
+                val strokeWidth = (s * (1.75f / 24f)).coerceAtLeast(1.4.dp.toPx())
                 val stroke = Stroke(strokeWidth, cap = StrokeCap.Round)
-                val radius = s * 0.3f
-                val center = Offset(s * 0.43f, s * 0.43f)
-                val handleStart = Offset(s * 0.66f, s * 0.66f)
-                val handleEnd = Offset(s * 0.88f, s * 0.88f)
+                val radius = s * (8f / 24f)
+                val center = Offset(s * (11f / 24f), s * (11f / 24f))
+                val handleStart = Offset(s * (16.66f / 24f), s * (16.66f / 24f))
+                val handleEnd = Offset(s * (21f / 24f), s * (21f / 24f))
                 onDrawBehind {
                     drawCircle(color, radius = radius, center = center, style = stroke)
                     drawLine(color, handleStart, handleEnd, strokeWidth = strokeWidth, cap = StrokeCap.Round)
@@ -265,12 +272,13 @@ private val SearchBarKeyboardOptions = KeyboardOptions(imeAction = ImeAction.Sea
 
 @Composable
 internal fun ClearGlyph(color: Color, glyphSize: Dp = 8.dp, stroke: Dp = 1.6.dp) {
-    MochiIcon("close", Modifier.size(glyphSize), tint = color) { slot ->
+    MochiIcon("x", Modifier.size(glyphSize), tint = color) { slot ->
         Spacer(
             slot.drawBehind {
                 val w = stroke.toPx()
-                drawLine(color, Offset.Zero, Offset(size.width, size.height), w, StrokeCap.Round)
-                drawLine(color, Offset(size.width, 0f), Offset(0f, size.height), w, StrokeCap.Round)
+                val pad = w * 0.35f
+                drawLine(color, Offset(pad, pad), Offset(size.width - pad, size.height - pad), w, StrokeCap.Round)
+                drawLine(color, Offset(size.width - pad, pad), Offset(pad, size.height - pad), w, StrokeCap.Round)
             },
         )
     }

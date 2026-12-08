@@ -63,6 +63,7 @@ import ui.feice.mochi.demo.common.DemoPage
 import ui.feice.mochi.demo.common.DemoSection
 import ui.feice.mochi.demo.common.Glyph
 import ui.feice.mochi.demo.common.demoItem
+import ui.feice.mochi.demo.tr
 import ui.feice.mochi.effect.glass.MochiBackdrop
 import ui.feice.mochi.effect.glass.MochiVibrant
 import ui.feice.mochi.effect.glass.mochiBackdropSource
@@ -83,12 +84,12 @@ fun VibrancyPage(entry: CatalogEntry, modifier: Modifier = Modifier) {
     var photo by rememberSaveable { mutableIntStateOf(0) }
     DemoPage(entry, modifier) {
         demoItem {
-            DemoSection("对照", padding = 0.dp, container = false) {
+            DemoSection(tr("对照"), padding = 0.dp, container = false) {
                 ComparisonCard(IosVibrancyLevel.entries[level], ComparisonPhotos[photo])
             }
         }
         demoItem {
-            DemoSection("设置") {
+            DemoSection(tr("设置")) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     MochiSegmentedControl(level, { level = it }, LevelNames, Modifier.fillMaxWidth())
                     MochiSegmentedControl(photo, { photo = it }, PhotoNames, Modifier.fillMaxWidth())
@@ -98,8 +99,8 @@ fun VibrancyPage(entry: CatalogEntry, modifier: Modifier = Modifier) {
     }
 }
 
-private val LevelNames = persistentListOf("第一级", "第二级", "第三级", "第四级")
-private val PhotoNames = persistentListOf("浅色照片", "深色照片")
+private val LevelNames get() = persistentListOf(tr("第一级"), tr("第二级"), tr("第三级"), tr("第四级"))
+private val PhotoNames get() = persistentListOf(tr("浅色照片"), tr("深色照片"))
 
 /** 对照用的两张照片：一浅一深（Unsplash） */
 private val ComparisonPhotos = listOf(R.drawable.scenery_sakura, R.drawable.scenery_aurora)
@@ -151,14 +152,14 @@ private fun photoLuma(@DrawableRes photo: Int, top: Float, bottom: Float): Float
 /** 深浅的分界：材质区平均亮度低于它就用深色材质、白字 */
 private const val DarkBelow = 0.5f
 
-/** 两组 4×5 矩阵按 [t] 逐项插值（0 = [a]，1 = [b]）；两端静止时直接复用原列表零分配 */
+/** 两组 4×5 矩阵按 [t] 逐项插值 */
 private fun lerpMatrix(a: List<Float>, b: List<Float>, t: Float): List<Float> = when {
     t <= 0f -> a
     t >= 1f -> b
     else -> List(20) { a[it] + (b[it] - a[it]) * t }
 }
 
-/** 当前照片的深浅（0 浅 … 1 深）读取器：换照片时 600ms 过渡，延迟至绘制/叶节点读取，不触发整卡重组 */
+/** 当前照片的深浅（0 浅 … 1 深），换图时平滑过渡 */
 @Composable
 private fun rememberDarknessProvider(@DrawableRes photo: Int, top: Float, bottom: Float): () -> Float {
     val luma = photoLuma(photo, top, bottom)
@@ -190,7 +191,7 @@ private fun Vibrant(backdrop: MochiBackdrop, level: IosVibrancyLevel, darkness: 
 private val LightMaterialColorFilter = materialColorFilter(0f, 0.7f)
 private val DarkMaterialColorFilter = materialColorFilter(1f, 0.7f)
 
-/** 浅色（scale=0.6, offset=0.4）与深色（scale=darkScale, offset=0）材质按 [darkness] 合成的颜色滤镜 */
+/** 浅色与深色材质按 [darkness] 合成的颜色滤镜 */
 private fun materialColorFilter(darkness: Float, darkScale: Float, reuse: FloatArray = FloatArray(20)): ColorFilter {
     val scale = 0.6f + (darkScale - 0.6f) * darkness
     val offset = 0.4f * (1f - darkness) * 255f
@@ -205,7 +206,7 @@ private fun materialColorFilter(darkness: Float, darkScale: Float, reuse: FloatA
     return ColorFilter.colorMatrix(ColorMatrix(reuse))
 }
 
-/** 照片轮播背景：清晰照片上叠一层预模糊材质，分段标准 drawImage 绘制（仅 20% 过渡带局部离屏，下半部零离屏），darkness 仅在 draw 阶段读取 */
+/** 照片轮播背景：清晰原图下半部叠一层渐隐的预模糊图 */
 @Composable
 private fun PhotoCarouselBackground(
     backdrop: MochiBackdrop,
@@ -240,7 +241,7 @@ private fun SoftMaterialOverlay(bitmap: ImageBitmap, darkness: () -> Float, modi
                 ((size.height - dstH) / 2f).roundToInt(),
             )
             val dstSize = IntSize(dstW, dstH)
-            // 整像素对齐过渡带底边 y1，确保局部 saveLayer 与下方 clipRect 零接缝、零硬切边
+            // 整像素对齐底边 y1，避免局部离屏层与下方裁切区产生接缝
             val y0 = floor(size.height * 0.3f)
             val y1 = floor(size.height * 0.5f)
             val transitionBounds = Rect(0f, y0, size.width, y1)
@@ -260,7 +261,7 @@ private fun SoftMaterialOverlay(bitmap: ImageBitmap, darkness: () -> Float, modi
                     d >= 1f -> DarkMaterialColorFilter
                     else -> materialColorFilter(d, darkScale = 0.7f, reuse = tempMatrix)
                 }
-                // [0, 0.3h] 完全透明直接跳过；[0.3h, 0.5h] 仅对 20% 过渡带开局部 saveLayer 做渐隐
+                // 仅对中间过渡带开 saveLayer 做渐隐
                 if (y1 > y0) {
                     val canvas = drawContext.canvas
                     canvas.saveLayer(transitionBounds, layerPaint)
@@ -282,7 +283,6 @@ private fun SoftMaterialOverlay(bitmap: ImageBitmap, darkness: () -> Float, modi
                         canvas.restore()
                     }
                 }
-                // [0.5h, 1.0h] 下半部不透明区零 saveLayer，直接裁切绘制并开启硬件双线性过滤
                 if (size.height > y1) {
                     clipRect(0f, y1, size.width, size.height) {
                         drawImage(
@@ -319,10 +319,10 @@ private fun ComparisonCard(level: IosVibrancyLevel, @DrawableRes photo: Int) {
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(20.dp),
             horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            ComparisonColumn("纯色", darkness, Modifier.weight(1f)) {
+            ComparisonColumn(tr("纯色"), darkness, Modifier.weight(1f)) {
                 PlainSample(level, darkness)
             }
-            ComparisonColumn("混合", darkness, Modifier.weight(1f)) {
+            ComparisonColumn(tr("混合"), darkness, Modifier.weight(1f)) {
                 Vibrant(backdrop, level, darkness) { Sample() }
             }
         }
@@ -359,8 +359,8 @@ private fun Sample() {
     Column {
         Glyph(DemoIcons.BELL, LocalContentColor.current, size = 28, filled = true)
         Spacer(Modifier.height(10.dp))
-        Text("128 张照片", style = MochiTheme.textStyles.navTitle, color = LocalContentColor.current)
+        Text(tr("128 张照片"), style = MochiTheme.textStyles.navTitle, color = LocalContentColor.current)
         Spacer(Modifier.height(2.dp))
-        Text("上次同步 18:42", style = MochiTheme.textStyles.subhead, color = LocalContentColor.current)
+        Text(tr("上次同步 18:42"), style = MochiTheme.textStyles.subhead, color = LocalContentColor.current)
     }
 }

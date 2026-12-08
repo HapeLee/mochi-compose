@@ -30,13 +30,14 @@ import ui.feice.mochi.demo.R
 import ui.feice.mochi.demo.common.demoItem
 import ui.feice.mochi.demo.pages.vibrancy.rememberPreloadedPhotos
 import ui.feice.mochi.demo.routeTitle
+import ui.feice.mochi.demo.tr
 import ui.feice.mochi.effect.glass.MochiGlassGroup
 import ui.feice.mochi.effect.glass.mochiBackdropSource
 import ui.feice.mochi.effect.glass.mochiGlassItem
 import ui.feice.mochi.effect.glass.rememberMochiBackdrop
 import ui.feice.mochi.effect.glass.rememberMochiGlassGroupState
 import ui.feice.mochi.icons.MochiIconStyle
-import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.list.MochiListDefaults
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.navigation.MochiBackButton
@@ -50,10 +51,10 @@ internal const val GlassPresetRoute = "glass-preset"
 /** 一种玻璃：名字、材质、预览背景 */
 private class GlassSample(val name: String, val glass: MochiGlass, @param:DrawableRes val image: Int)
 
-private val Samples = listOf(
-    GlassSample("标准", MochiGlassDefaults.Regular, R.drawable.scenery_dunes),
-    GlassSample("毛玻璃", MochiGlass(style = ui.feice.mochi.theme.MochiGlassStyle.Frosted), R.drawable.scenery_dunes),
-    GlassSample("厚实", MochiGlassDefaults.Thick, R.drawable.scenery_aurora),
+private val Samples get() = listOf(
+    GlassSample(tr("标准"), MochiGlassDefaults.Regular, R.drawable.scenery_dunes),
+    GlassSample(tr("毛玻璃"), MochiGlass(style = ui.feice.mochi.theme.MochiGlassStyle.Frosted), R.drawable.scenery_dunes),
+    GlassSample(tr("厚实"), MochiGlassDefaults.Thick, R.drawable.scenery_aurora),
 )
 
 private val SampleImages = listOf(R.drawable.scenery_dunes, R.drawable.scenery_aurora)
@@ -65,7 +66,7 @@ internal fun GlassPresetPage(modifier: Modifier = Modifier) {
     // 在 Dispatchers.IO 降采样解码并缓存，避免主线程 painterResource 卡帧
     val photos = rememberPreloadedPhotos(SampleImages)
     MochiLazyCompactTitleScaffold(
-        title = "玻璃样式",
+        title = tr("玻璃样式"),
         modifier = modifier,
         navigationIcon = { MochiBackButton(history = ::routeTitle) },
     ) {
@@ -106,8 +107,8 @@ private fun GlassPreview(glass: MochiGlass, bitmap: ImageBitmap?) {
         MochiGlassGroup(group, Modifier.fillMaxSize(), material = glass, backdrop = backdrop) {
             for (index in 0..1) {
                 val item = if (index == 0) left else right
-                val icon = if (index == 0) "play" else "musical-notes"
-                val label = if (index == 0) "播放" else "音乐"
+                val icon = if (index == 0) "play" else "eighth-notes"
+                val label = if (index == 0) tr("播放") else tr("音乐")
                 Box(
                     Modifier
                         .mochiGlassItem(group, item)
@@ -122,7 +123,7 @@ private fun GlassPreview(glass: MochiGlass, bitmap: ImageBitmap?) {
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    MochiIonicon(icon, style = MochiIconStyle.Filled, tint = Color.White, size = 28.dp)
+                    MochiLucideIcon(icon, style = MochiIconStyle.Filled, tint = Color.White, size = 28.dp)
                 }
             }
         }

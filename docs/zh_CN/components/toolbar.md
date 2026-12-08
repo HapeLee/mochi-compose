@@ -2,6 +2,8 @@
 
 位于 `ui.feice.mochi.basic` 包。本页涵盖 iOS 26 风格的底部工具栏族（`MochiToolbarScaffold`、`MochiBottomToolbar`、`MochiFloatingToolbar`、`MochiSelectionToolbar`、`MochiSearchToolbar`）、软键盘上方的辅助输入栏（`MochiKeyboardToolbar`）以及防误触危险操作按钮（`MochiHoldButton`）。当页面包裹在 `MochiToolbarScaffold` 中且主题开启 `MochiTheme.materials.controlGlass` 时，底部工具栏内的栏按钮与搜索框自动渲染为液态玻璃；关闭玻璃时渲染为纯色胶囊且不产生额外离屏录制开销。
 
+搜索占位文字、键盘工具栏的完成按钮以及上一项和下一项的无障碍标签会跟随应用的 Android 语言设置。Mochi 内置英语、西班牙语和简体中文，调用方仍可自定义搜索占位文字和完成按钮文案。
+
 ## 引入
 
 ```kotlin
@@ -23,7 +25,7 @@ import ui.feice.mochi.basic.MochiSearchToolbar
 import ui.feice.mochi.basic.MochiSelectionToolbar
 import ui.feice.mochi.basic.MochiToolbarScaffold
 import ui.feice.mochi.basic.Text
-import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
 import ui.feice.mochi.theme.MochiTheme
 ```
@@ -36,8 +38,8 @@ import ui.feice.mochi.theme.MochiTheme
 MochiToolbarScaffold(
     toolbar = {
         MochiFloatingToolbar(Modifier.align(Alignment.BottomCenter)) {
-            MochiBarGroupItem(onClick = onFilter) { MochiIonicon("funnel-outline") }
-            MochiBarGroupItem(onClick = onShare) { MochiIonicon("share-outline") }
+            MochiBarGroupItem(onClick = onFilter) { MochiLucideIcon("funnel") }
+            MochiBarGroupItem(onClick = onShare) { MochiLucideIcon("share") }
         }
     },
 ) {
@@ -46,8 +48,8 @@ MochiToolbarScaffold(
 ```
 
 - 将 `content` 录制为栏级玻璃背景来源（`rememberMochiBarBackdrop(background)`），并通过 `LocalMochiBackdrop` 提供给 `toolbar`（同时清空外层继承的栏级来源 `LocalGlassSources.current.bar`，确保底部工具栏取样当前页内容）。
-- `toolbar` 运行在 `BoxScope` 中，调用方通过 `Modifier.align(Alignment.BottomCenter)` 指定停靠位置。
-- 当主题关闭 `controlGlass` 时不创建背景录制层，`MochiBarGroup`、`MochiBarButton`、`MochiBarIconButton` 与 `MochiSearchBar` 自动回退为纯色胶囊。
+- `toolbar` 运行在 `BoxScope` 中，调用方通过 `Modifier.align(Alignment.BottomCenter)` 指定底部工具栏停靠位置（或放置右下角悬浮主操作圆钮 [`MochiFloatingActionButton`](button.md#mochifloatingactionbutton)）。
+- 当主题关闭 `controlGlass` 时不创建背景录制层，`MochiFloatingActionButton`、`MochiBarGroup`、`MochiBarButton`、`MochiBarIconButton` 与 `MochiSearchBar` 自动回退为纯色。
 
 | 参数 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
@@ -65,12 +67,12 @@ MochiToolbarScaffold(
     toolbar = {
         MochiBottomToolbar(Modifier.align(Alignment.BottomCenter)) {
             MochiBarGroup {
-                MochiBarGroupItem(onClick = onBack) { MochiIonicon("chevron-back") }
-                MochiBarGroupItem(onClick = onForward) { MochiIonicon("chevron-forward") }
+                MochiBarGroupItem(onClick = onBack) { MochiLucideIcon("chevron-left") }
+                MochiBarGroupItem(onClick = onForward) { MochiLucideIcon("chevron-right") }
             }
             Spacer(Modifier.weight(1f))
             MochiBarIconButton(onClick = onShare) {
-                MochiIonicon("share-outline", contentDescription = "分享")
+                MochiLucideIcon("share", contentDescription = "分享")
             }
         }
     },
@@ -98,23 +100,23 @@ MochiToolbarScaffold(
 var menuExpanded by remember { mutableStateOf(false) }
 val moreItems = remember {
     persistentListOf(
-        MochiItem("幻灯片放映", icon = { tint -> MochiIonicon("play-outline", tint = tint) }),
-        MochiItem("隐藏已选照片", icon = { tint -> MochiIonicon("eye-off-outline", tint = tint) }),
+        MochiItem("幻灯片放映", icon = { tint -> MochiLucideIcon("play", tint = tint) }),
+        MochiItem("隐藏已选照片", icon = { tint -> MochiLucideIcon("eye-off", tint = tint) }),
     )
 }
 
 MochiToolbarScaffold(
     toolbar = {
         MochiFloatingToolbar(Modifier.align(Alignment.BottomCenter)) {
-            MochiBarGroupItem(onClick = onZoomOut) { MochiIonicon("remove") }
-            MochiBarGroupItem(onClick = onZoomIn) { MochiIonicon("add") }
+            MochiBarGroupItem(onClick = onZoomOut) { MochiLucideIcon("minus") }
+            MochiBarGroupItem(onClick = onZoomIn) { MochiLucideIcon("plus") }
             MochiBarGroupDropdownItem(
                 expanded = menuExpanded,
                 onExpandedChange = { menuExpanded = it },
                 items = moreItems,
                 onItemClick = { index -> handleAction(index) },
             ) {
-                MochiIonicon("ellipsis-horizontal")
+                MochiLucideIcon("ellipsis")
             }
         }
     },
@@ -151,7 +153,7 @@ MochiToolbarScaffold(
                     onClick = onDeleteSelected,
                     colors = MochiButtonDefaults.barColors().copy(content = MochiTheme.colorScheme.error),
                 ) {
-                    MochiIonicon("trash-outline", contentDescription = "删除所选")
+                    MochiLucideIcon("trash", contentDescription = "删除所选")
                 }
             },
         )
@@ -190,7 +192,7 @@ MochiToolbarScaffold(
             placeholder = "搜索备忘录",
             trailing = {
                 MochiBarIconButton(onClick = onCompose) {
-                    MochiIonicon("create-outline", contentDescription = "新建")
+                    MochiLucideIcon("square-pen", contentDescription = "新建")
                 }
             },
         )
@@ -255,7 +257,7 @@ MochiHoldButton(
     onConfirm = { viewModel.deleteAllRecords() },
     modifier = Modifier.fillMaxWidth(),
 ) {
-    MochiIonicon("trash-outline", size = 20.dp)
+    MochiLucideIcon("trash", size = 20.dp)
     Text("按住删除全部记录")
 }
 ```

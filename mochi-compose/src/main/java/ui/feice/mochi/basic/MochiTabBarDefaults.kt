@@ -3,6 +3,7 @@
 
 package ui.feice.mochi.basic
 
+import android.content.res.Resources
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -84,7 +85,7 @@ public data class MochiTabBarBehavior(
     val gel: Float = 0.6f,
     val fuseRadius: Dp = 22.dp,
     val pressScale: Float = 1.12f,
-    val hapticProfile: MochiHapticProfile = MochiHapticProfile.IosLike,
+    val hapticProfile: MochiHapticProfile = MochiHapticProfile.Inherit,
     val showLabels: Boolean = true,
     val selectedLabelOnly: Boolean = false,
 )
@@ -102,10 +103,14 @@ public class MochiTabBarSearch(
     public val onActiveChange: (Boolean) -> Unit,
     public val query: String,
     public val onQueryChange: (String) -> Unit,
-    public val placeholder: String = "搜索",
+    placeholder: String? = null,
     public val onSearch: (String) -> Unit = {},
     public val icon: (@Composable (tint: Color) -> Unit)? = null,
-)
+) {
+    internal val customPlaceholder: String? = placeholder
+
+    public val placeholder: String get() = customPlaceholder ?: Resources.getSystem().getString(android.R.string.search_go)
+}
 
 public object MochiTabBarDefaults {
     @Composable
@@ -130,7 +135,7 @@ public object MochiTabBarDefaults {
         gel: Float = 0.6f,
         fuseRadius: Dp = 22.dp,
         pressScale: Float = 1.12f,
-        hapticProfile: MochiHapticProfile = MochiHapticProfile.IosLike,
+        hapticProfile: MochiHapticProfile = MochiHapticProfile.Inherit,
         showLabels: Boolean = true,
         selectedLabelOnly: Boolean = false,
     ): MochiTabBarBehavior =
@@ -143,7 +148,7 @@ public object MochiTabBarDefaults {
         gel: Float = 0.6f,
         fuseRadius: Dp = 18.dp,
         pressScale: Float = 1.12f,
-        hapticProfile: MochiHapticProfile = MochiHapticProfile.IosLike,
+        hapticProfile: MochiHapticProfile = MochiHapticProfile.Inherit,
         selectedLabelOnly: Boolean = false,
     ): MochiTabBarBehavior =
         MochiTabBarBehavior(height, itemWidth, gel, fuseRadius, pressScale, hapticProfile, showLabels = false, selectedLabelOnly)

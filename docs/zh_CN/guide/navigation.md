@@ -46,14 +46,14 @@
 
 | 参数 | 类型 | 默认值（`MochiNavDefaults.spec()`） | 说明 |
 |---|---|---|---|
-| `open` | `AnimationSpec<Float>` | `MochiSprings.smooth(300, visibilityThreshold = 0.0005f)` | 来源变形打开时的尺寸、圆角与展开淡化进度弹簧（平滑停稳、无回弹） |
-| `close` | `AnimationSpec<Float>` | `MochiSprings.smooth(300, visibilityThreshold = 0.0005f)` | 来源变形关闭时的尺寸与圆角弹簧 |
-| `openMove` | `AnimationSpec<Float>` | `MochiSprings.snappy(300, visibilityThreshold = 0.0005f)` | 来源变形打开时容器中心位移弹簧（带 `0.15` 轻微回弹） |
-| `closeMove` | `AnimationSpec<Float>` | `MochiSprings.snappy(300, visibilityThreshold = 0.0005f)` | 来源变形关闭时容器中心位移弹簧 |
+| `open` | `AnimationSpec<Float>` | `MochiSprings.smooth(350, visibilityThreshold = 0.0002f)` | 来源变形打开时的尺寸、圆角与底边裁切弹簧（`350ms` 无回弹平滑停稳） |
+| `close` | `AnimationSpec<Float>` | `MochiSprings.smooth(350, extraBounce = 0.1, visibilityThreshold = 0.00002f)` | 来源变形返回时的尺寸弹簧（`350ms` 带 `0.1` 微回弹；底边裁切与压暗保持无回弹） |
+| `openMove` | `AnimationSpec<Float>` | `MochiSprings.smooth(375, visibilityThreshold = 0.0002f)` | 来源变形打开时的左上角位移与页面显影进度弹簧（`375ms` 无回弹平滑停稳） |
+| `closeMove` | `AnimationSpec<Float>` | `MochiSprings.smooth(350, extraBounce = 0.1, visibilityThreshold = 0.00002f)` | 来源变形返回时的容器位移弹簧（`350ms` 带 `0.1` 微回弹） |
 | `cancel` | `AnimationSpec<Float>` | `MochiMotions.responseSpring(0.35f, 1f)` | 预测性返回或右滑返回取消后弹回整屏的弹簧 |
 | `push` | `AnimationSpec<Float>` | `MochiMotionTokens.Page` | 侧推打开与关闭共用的临界阻尼弹簧，中途转向时保持速度连续 |
 | `underScale` | `Float` | `1f` | 来源变形期间下层页面的缩放比例；`1f` 保持原位，小于 `1f` 时绕屏幕中心缩小 |
-| `backScale` | `Float` | `0.86f` | 来源页面在返回手势拖到底时的最小缩放比例 |
+| `backScale` | `Float` | `0.86f` | 兼容保留的预演缩放比例（左边缘预测性返回与页面内右滑返回均随手指实时跟手并带渐进阻尼驱动页面返回轨迹） |
 | `scrim` | `Color` | 浅色 `Black 18%` / 深色 `Black 40%` | 侧推期间下层页面的压暗遮罩色（面板内侧推跳过压暗） |
 | `sourceScrim` | `Color` | 浅色 `Black 36%` / 深色 `Black 60%` | 来源变形期间下层页面的压暗遮罩色 |
 | `backdrop` | `Color` | `Color.Black` | 来源变形期间最底层的画布底色 |
@@ -111,21 +111,21 @@ fun NavigationBasics() {
 
 ### 容器变形与中途打断
 
-- **整卡录制与图层缩放**：将 `Modifier.mochiNavSource(key, cornerRadius, color)` 挂在整张卡片或图标容器外层。目标页面在栈中或转场期间，原位置的卡片隐藏，由 `MochiNavHost` 在变形容器内同时绘制卡片录制图层与按整屏排版的页面图层，仅通过 `graphicsLayer` 位移、缩放与 G2 路径裁切驱动动画，不触发每帧重新测量。
-- **双弹簧与分层淡化**：容器尺寸与圆角由 `open` / `close`（`smooth 300ms`）控制，中心位置由 `openMove` / `closeMove`（`snappy 300ms`）控制。打开时卡片画面沿进度早期淡出、页面内容交叠淡入；关闭时透明度由独立的短时长淡化时钟（`MochiMotionTokens.Fade`，约 `150ms`）驱动，先用来源 `color` 盖住页面再显出卡片画面，避免弹簧尾段出现多层半透明叠影。宽度超过主机宽度 `60%` 的宽卡片则按容器高度比例直接控制卡片画面显隐。若来源卡片已滚出视口或卸载，转场自动回退为中心 `0.84f..1f` 缩放与淡入淡出。
-- **任意时刻打断与重开**：页面打开途中无需等待停稳即可直接右滑返回；页面正在缩回来源时，点击可见区域会从当前位置、速度与各层透明度立即反向重新展开。
+- **卡片快照与左上角等比揭露**：将 `Modifier.mochiNavSource(key, cornerRadius, color)` 挂在整张卡片或图标容器外层（若同时叠加 `mochiPressDeform()`，将 `mochiPressDeform()` 写在 `mochiNavSource(...)` 外层）。目标页面在栈中或转场期间，原位置的卡片隐藏，由 `MochiNavHost` 在变形容器内以左上角为锚点等比缩放不透明卡片快照与按整屏排版的页面图层，并独立向下揭开底边与 G2 连续曲率圆角裁切，仅通过图层变换驱动动画，不触发每帧重新测量。
+- **分通道弹簧、早期显影与末段跟随**：打开采用无回弹平滑弹簧（位移 `375ms`、尺寸与底边裁切 `350ms`），目标页面在前 `30%` 进度内显影并覆盖不透明卡片快照；返回采用带 `0.1` 微回弹的 `350ms` 弹簧（底边裁切与压暗保持无回弹），并在末段 `25%` 距离内自动跟随正在滚动或越界形变的来源列表项。若打开时来源不可见则回退为中心 `0.84f..1f` 缩放与淡入淡出；若返回时来源卡片已滚出视口，自动切换为向右水平侧滑退场。
+- **穿透滚动、原地重开与多卡并行**：页面打开途中无需等待停稳即可直接右滑返回；退出途中按在缩回卡片上拖动可直接穿透滚动下层列表，原地轻点则从当前位置与速度掉头重开，同时支持多张卡片一收一放并行过渡。
 - **下层背景与遮挡栏（`mochiNavOccluder`）**：下层页面默认保持原始尺寸（`underScale = 1f`），保留组合状态、滚动位置与来源坐标，叠加 `sourceScrim` 压暗，并在完全被覆盖时跳过绘制。`MochiTitleBar`、`mochiScrollEdgeFade`、`MochiTabBar`、`MochiBottomToolbar` 已内置 `mochiNavOccluder()`（自定义浮动栏可挂在最外层）：当卡片局部压在顶栏或底栏下方时，主机在变形容器轮廓内单独绘制一份栏副本并随打开进度（`0..0.5`）淡出，避免容器起飞首帧突然盖住栏或叠出双倍阴影；期间下层玻璃栏通过覆盖层背景实时取样变形容器本身。
 
 ### 容器内共享元素飞行
 
 当来源卡片与详情页包含同一张封面图或需要把卡片标题飞入详情页顶栏时，可在容器变形之上叠加 `mochiNavSharedElement`：
 
-- 在来源页与目标页对应元素上添加相同 `key` 的 `Modifier.mochiNavSharedElement(key, shape, contentScale)`。`shape` 传入元素当前可见的圆角形状（如 `MochiTheme.shapes.medium`），图片使用默认的 `ContentScale.Crop`，字号不同的文字或图标使用 `ContentScale.Fit`。转场期间原地元素隐藏，由主机在容器轮廓裁切内连续插值位置、尺寸与四个角的 G2 半径，并在中段交叉淡化两侧录制画面。
+- 在来源页与目标页对应元素上添加相同 `key` 的 `Modifier.mochiNavSharedElement(key, shape, contentScale)`。`shape` 传入元素当前可见的圆角形状（如 `MochiTheme.shapes.medium`），图片使用默认的 `ContentScale.Crop`，字号不同的文字或图标使用 `ContentScale.Fit`。转场期间原地元素隐藏，由主机对齐容器位移（叠加轻微对称弧度）与缩放通道，在容器 G2 圆角裁切内连续插值位置、尺寸与四个角的 G2 半径并交叉淡化两侧录制画面，返回末段同步跟随滚动或越界形变的来源列表项。
 - 在详情页外层通过 `CompositionLocalProvider(LocalMochiNavTitleSharedKey provides "item-title")` 提供标题共享 `key`，并在来源卡片的标题文本上挂同 `key` 的 `mochiNavSharedElement("item-title", contentScale = ContentScale.Fit)`，展开时卡片标题即可直接飞入 `MochiTitleBar` 的居中标题。
 
 ## 侧推与返回手势
 
-调用 `nav.push("detail")` 不传 `from` 时执行侧推转场：新页从右侧滑入（`W * (1 - p)`），下层页向左平移 `30%`（`-0.3 * W * p`）并叠加 `scrim` 压暗。打开与关闭共用同一条临界阻尼弹簧 `spec.push`，在转场任意位置触发 `pop()` 或再次 `push` 同一路由都会沿当前位置与速度连续转向。快速连续调用 `pop()` 时，侧推页面同时平滑退出、不会吞掉输入；涉及来源变形的连续返回则自动排队依次执行。
+调用 `nav.push("detail")` 不传 `from` 时执行侧推转场：新页从右侧滑入（`W * (1 - p)`），下层页向左平移 `30%`（`-0.3 * W * p`）并叠加 `scrim` 压暗。打开与关闭共用同一条临界阻尼弹簧 `spec.push`，在转场任意位置触发 `pop()` 或再次 `push` 同一路由都会沿当前位置与速度连续转向。快速连续调用 `pop()` 时，侧推页面同时平滑退出、不会吞掉输入；涉及来源变形的多级返回会自动收尾下属退场项并平滑衔接当前返回。
 
 ### MochiBackButton
 
@@ -140,12 +140,15 @@ fun NavigationBasics() {
 
 ### 预测性返回与全屏右滑返回
 
-- **系统预测性返回**：在 `AndroidManifest.xml` 的 `<application>` 上配置 `android:enableOnBackInvokedCallback="true"` 即可启用手势预览（三键导航或关闭 `predictiveBack` 时仍执行常规退出动画）。手势拖动期间，侧推页最多跟手右移 `90%` 屏宽并在松手后继承手势末速度滑出；来源页跟手缩小至 `backScale` 并随手指边缘与纵向位移轻微偏移，提交后缩回来源，取消则按 `spec.cancel` 弹回。
-- **全屏右滑返回**：在栈顶活动页面任意位置向右拖动（无需从屏幕边缘起手）即可跟手返回，打开动画尚未停稳时也可直接右滑打断。手势仅接管子组件未消费的横向拖动（`dx > touchSlop && dx > abs(dy) * 1.2f`），横向滚动列表、滑块、开关与左滑操作行优先响应自身手势。松手时只要触点仍在起点右侧，便按水平速度判定：向左快速甩回（超过 `150.dp/s`）取消返回，向右或停顿即提交 `pop()`，无需拖过半屏。手势一旦认领便立即消费触摸事件，外层 [侧边栏](../components/sidebar.md) 或父级 `MochiNavHost` 不会同时触发：在子页右滑始终先返回上一页，退回根页后右滑才打开侧边栏。
+- **系统预测性返回**：在 `AndroidManifest.xml` 的 `<application>` 上配置 `android:enableOnBackInvokedCallback="true"` 即可启用手势预览（三键导航或关闭 `predictiveBack` 时仍执行常规退出动画）。从屏幕左边缘向内拖动预测性返回时，页面返回进度随手指实时跟手并带有渐进阻尼张力（侧推页跟手侧退并在松手时继承实时动量滑出，来源变形页沿容器缩回卡片轨迹实时跟手演进，往左滑回可沿原曲线平滑退回；取消时按 `spec.cancel` 弹回整屏，提交后继续完成返回）；从屏幕右边缘向内滑动不触发预测性返回预览，拖动期间页面保持静止，松手提交时正常执行返回动画。
+- **全屏右滑返回**：在栈顶活动页面内任意位置向右拖动返回（无需从屏幕边缘起手，打开动画尚未停稳时也可直接右滑打断），页面返回进度同样随手指实时跟手并带有渐进阻尼张力，往左滑回可沿原曲线平滑退回。手势仅接管子组件未消费的横向拖动（`dx > touchSlop && dx > abs(dy) * 1.2f`），横向滚动列表、滑块、开关与左滑操作行优先响应自身手势。松手时只要触点仍在起点右侧，便按水平速度判定：向左快速甩回（超过 `150.dp/s`）取消返回，向右或停顿即提交 `pop()`，无需拖过半屏。手势一旦认领便立即消费触摸事件，外层 [侧边栏](../components/sidebar.md) 或父级 `MochiNavHost` 不会同时触发：在子页右滑始终先返回上一页，退回根页后右滑才打开侧边栏。
 
 ## 共享顶栏
 
 在 `MochiNavHost` 的侧推转场（含 `push`、`pop`、预测性返回、全屏右滑返回及连续多页侧推链）中，登记了共享身份的顶栏控件会脱离各自滑动的页面图层，由主机统一在最上层原地变形。
+
+开启控件玻璃材质后，新创建的顶栏按钮在转场结束后仍会保留玻璃背景。
+若顶栏只需悬浮的返回和操作按钮，可在页面上层将 `LocalMochiFloatingTopBarControls` 设为 `true`。读屏服务仍可读取紧凑标题，按钮沿用原有的共享导航 ID。默认值为 `false`。
 
 ### 登记规则
 
@@ -194,7 +197,7 @@ fun DetailActions(onDone: () -> Unit) {
 ## 多页面板与标签栏
 
 - **多页面板**：创建独立的 `rememberMochiNavigator(...)`，同时传给 `MochiSheet(navigator = sheetNav)` 与面板内部的 `MochiNavHost(sheetNav)`（省略 `corners` 参数以自动继承面板轮廓：半屏悬停时底部两角跟随可见圆角底边，展开至全屏时底部两角保持直角）。内部 `spec` 的 `pushBackdrop` 设为与面板一致的表面色，顶栏使用 `MochiSheetHeader` 并配置稳定 `navId`。面板内侧推子页时不重复压暗下层页，正文保持稳定安全区高度，不要在内部 `MochiNavHost` 外再追加底部安全区留白；系统返回与右滑手势会先逐级退出子页，回到根页后才关闭面板。详见 [底部面板](../components/sheet.md)。
-- **根页标签栏**：根部多标签页使用 `MochiTabScaffold`，自动保存各标签独立状态与滚动位置、提供 `LocalMochiBottomBarInset`（自定义滚动页可通过 `MochiTabScaffoldDefaults.contentBottomPadding()` 读取底部留白）、支持再次点击当前标签回顶（自定义列表可通过 `MochiTabReselectHandler` 登记），并可通过 `collapseOnScroll = false` 让标签栏在正文滚动时保持展开（默认为 `true`）。`MochiTabScaffold` 已对标签栏应用 `Modifier.mochiHideWhenCovered()`（自定义底部栏也可直接挂载）：侧推时底部栏留在下层页面内随页面左移，来源变形时由主机独立图层代画并在前 `60%` 覆盖进度内向下滑出屏幕，返回时随进度平滑滑回。详见 [标签栏](../components/tabbar.md)。
+- **根页标签栏**：根部多标签页使用 `MochiTabScaffold`，自动保存各标签独立状态与滚动位置、提供 `LocalMochiBottomBarInset`（自定义滚动页可通过 `MochiTabScaffoldDefaults.contentBottomPadding()` 读取底部留白）、支持再次点击当前标签回顶（自定义列表可通过 `MochiTabReselectHandler` 登记），并可通过 `collapseOnScroll = false` 让标签栏在正文滚动时保持展开（默认为 `true`）。`MochiTabScaffold` 已对标签栏应用 `Modifier.mochiHideWhenCovered()`（自定义底部栏也可直接挂载）：侧推时底部栏留在下层页面内随页面左移，来源变形时由主机独立图层代画并在前 `75%` 覆盖进度内向下滑出屏幕，返回时随进度平滑滑回。详见 [标签栏](../components/tabbar.md)。
 
 ## 转场就绪与渲染性能
 

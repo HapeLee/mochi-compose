@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
@@ -77,6 +78,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
+import ui.feice.mochi.R
 import ui.feice.mochi.anim.MochiMotionTokens
 import ui.feice.mochi.anim.mochiReduceMotion
 import ui.feice.mochi.effect.content.MochiBlurCrossfade
@@ -273,15 +275,19 @@ public fun MochiTextField(
                 )
             }
             if (secure) {
+                val feedback = MochiTheme.feedback
+                val visibilityLabel = stringResource(if (revealed) R.string.mochi_hide_password else R.string.mochi_show_password)
                 val slashState = animateFloatAsState(if (revealed) 1f else 0f, MochiMotionTokens.Control, label = "eye")
                 FieldSlot(
                     Modifier
                         .width(40.dp)
                         .clickable(remember { MutableInteractionSource() }, indication = null, enabled = enabled) {
-                            revealed = !revealed
-                            onRevealChange?.invoke(revealed)
+                            val next = !revealed
+                            revealed = next
+                            feedback.perform(ui.feice.mochi.sound.MochiSoundCue.Light)
+                            onRevealChange?.invoke(next)
                         }
-                        .semantics { contentDescription = if (revealed) "隐藏密码" else "显示密码" },
+                        .semantics { contentDescription = visibilityLabel },
                 ) { EyeGlyph(colors.icon) { slashState.value } }
             }
             if (trailing != null) {
@@ -455,6 +461,7 @@ public fun MochiInlineTextField(
     var draft by remember { mutableStateOf(TextFieldValue(value)) }
     val requester = remember { FocusRequester() }
     val focus = LocalFocusManager.current
+    val feedback = MochiTheme.feedback
     val holder = remember { booleanArrayOf(false) }
     val currentValue by rememberUpdatedState(value)
     val pState = animateFloatAsState(if (editing) 1f else 0f, MochiMotionTokens.Control, label = "inlineEdit")
@@ -525,7 +532,10 @@ public fun MochiInlineTextField(
                 }
                 .then(
                     if (!editing && editOnTap) {
-                        Modifier.clickable(remember { MutableInteractionSource() }, indication = null) { onEditingChange(true) }
+                        Modifier.clickable(remember { MutableInteractionSource() }, indication = null) {
+                            feedback.tap()
+                            onEditingChange(true)
+                        }
                     } else {
                         Modifier
                     },
@@ -607,6 +617,7 @@ public fun MochiCodeField(
     colors: MochiTextFieldColors = MochiTextFieldDefaults.colors(),
 ) {
     var focused by remember { mutableStateOf(false) }
+    val feedback = MochiTheme.feedback
     val shake = rememberMochiShake(shakeTrigger)
     val needsShakeLayer by remember(shake) { derivedStateOf { shake.value != 0f } }
     val bringer = rememberFieldBringer(focused)
@@ -628,7 +639,9 @@ public fun MochiCodeField(
         onValueChange = { v ->
             val d = v.text.filter(Char::isDigit).take(length)
             if (d != value) {
+                val completedNow = d.length == length && value.length < length
                 onValueChange(d)
+                if (completedNow) feedback.perform(ui.feice.mochi.sound.MochiSoundCue.Success)
                 if (d.length == length) currentOnComplete(d)
             }
         },
