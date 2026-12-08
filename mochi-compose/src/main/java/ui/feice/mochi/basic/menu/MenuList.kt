@@ -404,13 +404,23 @@ internal fun MenuGroupDivider(color: Color, modifier: Modifier = Modifier) {
  * iOS 的行占满菜单宽，Mochi 的列表整体缩进 [LiquidMenu.Inset]，这里都减掉它
  */
 @Composable
-private fun LiquidRow(item: MochiItem, color: Color, selected: Boolean, showCheck: Boolean, radio: Boolean, icons: Boolean, modifier: Modifier = Modifier) {
+private fun LiquidRow(
+    item: MochiItem,
+    color: Color,
+    selected: Boolean,
+    showCheck: Boolean,
+    radio: Boolean,
+    icons: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val m = LiquidMenu
     val l = m.Padding + if (radio) m.SelectionIndent else 0.dp
     val colorProvider = remember(color) { { color } }
     Box(modifier.padding(end = m.Padding - m.Inset), contentAlignment = Alignment.CenterStart) {
         if (showCheck) {
-            Box(Modifier.offset(x = l / 2 + m.CheckOffset - m.Inset - CheckSize / 2).size(CheckSize)) { MenuItemCheck(item, selected, color) }
+            Box(Modifier.offset(x = l / 2 + m.CheckOffset - m.Inset - CheckSize / 2).size(CheckSize)) {
+                MenuItemCheck(item, selected, color)
+            }
         }
         if (item.icon != null) {
             Box(
@@ -503,14 +513,18 @@ private fun MenuItemCheck(item: MochiItem, selected: Boolean, color: Color) {
 }
 
 @Composable
-private fun MenuItemLabel(item: MochiItem, color: () -> Color, modifier: Modifier) {
+private fun MenuItemLabel(item: MochiItem, color: () -> Color, modifier: Modifier = Modifier) {
     val group = item.groupTitleBefore
     if (group == null) {
         ItemLabel(item.label, color, modifier)
     } else {
         Column(modifier) {
-            BasicText(group, style = MochiTheme.textStyles.footnote.copy(color = color().copy(alpha = 0.6f)),
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(
+                group,
+                style = MochiTheme.textStyles.footnote.copy(color = color().copy(alpha = 0.6f)),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             ItemLabel(item.label, color)
         }
     }

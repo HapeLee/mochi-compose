@@ -91,9 +91,9 @@ import ui.feice.mochi.anim.mochiReduceMotion
 import ui.feice.mochi.basic.BarGroupHandle
 import ui.feice.mochi.basic.DropdownElasticButtonPadding
 import ui.feice.mochi.basic.LocalBarControlGlass
+import ui.feice.mochi.basic.LocalMochiDismiss
 import ui.feice.mochi.basic.LocalMochiSingleLineButtonText
 import ui.feice.mochi.basic.MochiAlign
-import ui.feice.mochi.basic.LocalMochiDismiss
 import ui.feice.mochi.basic.MochiButtonContentRow
 import ui.feice.mochi.basic.MochiDropdownDefaults
 import ui.feice.mochi.basic.MochiItem
@@ -957,58 +957,60 @@ internal fun MochiOverlay(
                 Modifier.padding(buttonPadding)
             }
             // 没有按钮内容就不画克隆，留出位置给真正的按钮接手势
-            if (buttonContent != null) with(density) {
-                CompositionLocalProvider(
-                    LocalContentColor provides style.onButtonColor,
-                    LocalMochiSingleLineButtonText provides true,
-                ) {
-                    MochiButtonContentRow(
-                        modifier = Modifier
-                            .offset { button.topLeft.round() }
-                            .size(button.width.toDp(), button.height.toDp())
-                            .then(
-                                if (rootActive) {
-                                    Modifier.mochiButtonGesture(trigger, controller, { button.topLeft + o }, callbacks)
-                                } else {
-                                    Modifier
-                                },
-                            )
-                            .graphicsLayer {
-                                val f = frame()
-                                val m = morphFrame()
-                                compositingStrategy = CompositingStrategy.ModulateAlpha
-                                if (m != null && detach) {
-                                    // 分离式：卡片原地，只跟着按压缩放（从按住时的缩小弹回）
-                                    scaleX = press()
-                                    scaleY = press()
-                                    return@graphicsLayer
+            if (buttonContent != null) {
+                with(density) {
+                    CompositionLocalProvider(
+                        LocalContentColor provides style.onButtonColor,
+                        LocalMochiSingleLineButtonText provides true,
+                    ) {
+                        MochiButtonContentRow(
+                            modifier = Modifier
+                                .offset { button.topLeft.round() }
+                                .size(button.width.toDp(), button.height.toDp())
+                                .then(
+                                    if (rootActive) {
+                                        Modifier.mochiButtonGesture(trigger, controller, { button.topLeft + o }, callbacks)
+                                    } else {
+                                        Modifier
+                                    },
+                                )
+                                .graphicsLayer {
+                                    val f = frame()
+                                    val m = morphFrame()
+                                    compositingStrategy = CompositingStrategy.ModulateAlpha
+                                    if (m != null && detach) {
+                                        // 分离式：卡片原地，只跟着按压缩放（从按住时的缩小弹回）
+                                        scaleX = press()
+                                        scaleY = press()
+                                        return@graphicsLayer
+                                    }
+                                    if (m != null) {
+                                        // 按钮内容缩进水滴里：跟着水滴走、缩放，托盘长起来时在磨砂下平滑淡掉（不挂 RenderEffect 模糊）
+                                        val a = if (mergeGroup != null) 0f else m.glyphAlpha
+                                        translationX = m.droplet.center.x - button.center.x
+                                        translationY = m.droplet.center.y - button.center.y
+                                        scaleX = m.droplet.width / button.width.coerceAtLeast(1f)
+                                        scaleY = m.droplet.height / button.height.coerceAtLeast(1f)
+                                        alpha = a
+                                        return@graphicsLayer
+                                    }
+                                    scaleX = f.scale
+                                    scaleY = f.scale
+                                    // 从按钮组里脱出来时这一格的图标跟着组画（见上），克隆只留手势
+                                    alpha = if (mergeGroup != null) {
+                                        0f
+                                    } else if (cover) {
+                                        1f - smoothstep(0f, 0.25f, progress.value)
+                                    } else {
+                                        1f
+                                    }
                                 }
-                                if (m != null) {
-                                    // 按钮内容缩进水滴里：跟着水滴走、缩放，托盘长起来时在磨砂下平滑淡掉（不挂 RenderEffect 模糊）
-                                    val a = if (mergeGroup != null) 0f else m.glyphAlpha
-                                    translationX = m.droplet.center.x - button.center.x
-                                    translationY = m.droplet.center.y - button.center.y
-                                    scaleX = m.droplet.width / button.width.coerceAtLeast(1f)
-                                    scaleY = m.droplet.height / button.height.coerceAtLeast(1f)
-                                    alpha = a
-                                    return@graphicsLayer
-                                }
-                                scaleX = f.scale
-                                scaleY = f.scale
-                                // 从按钮组里脱出来时这一格的图标跟着组画（见上），克隆只留手势
-                                alpha = if (mergeGroup != null) {
-                                    0f
-                                } else if (cover) {
-                                    1f - smoothstep(0f, 0.25f, progress.value)
-                                } else {
-                                    1f
-                                }
-                            }
-                            .then(clonePad),
-                        horizontalSpacing = 0.dp,
-                        centerContent = true,
-                        content = buttonContent,
-                    )
+                                .then(clonePad),
+                            horizontalSpacing = 0.dp,
+                            centerContent = true,
+                            content = buttonContent,
+                        )
+                    }
                 }
             }
         }

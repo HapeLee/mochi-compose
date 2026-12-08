@@ -633,23 +633,25 @@ public fun MochiSheet(
         // 以前打断时异常一路抛出去，之后 hide() 再也没人响应，面板就关不掉了。
         // 用 collectLatest：收起途中又 show() 会直接掉头，不会等收完再被错误地卸掉
         val opensAtFitContent = state.initial == MochiSheetDetent.FitContent
-        if (opensAtFitContent) LaunchedEffect(state, reduceMotion) {
-            snapshotFlow { state.fitTop }.collectLatest { target ->
-                if (!state.requested || state.dragging || !state.top.value.isFinite()) return@collectLatest
-                snapshotFlow { state.inMotion }.first { !it }
-                if (!state.requested || state.dragging || abs(state.top.value - target) <= 1f) return@collectLatest
-                if (state.bottomFilled && abs(state.top.value - state.largeTop) <= 1f) return@collectLatest
-                if (reduceMotion) {
-                    state.top.snapToSteady(target)
-                } else {
-                    state.beginAnimating()
-                    try {
-                        var velocity = 0f
-                        interruptible {
-                            state.top.animateToSteady(target, detentSpring(target), velocity, framePeriod) { velocity = it }
+        if (opensAtFitContent) {
+            LaunchedEffect(state, reduceMotion) {
+                snapshotFlow { state.fitTop }.collectLatest { target ->
+                    if (!state.requested || state.dragging || !state.top.value.isFinite()) return@collectLatest
+                    snapshotFlow { state.inMotion }.first { !it }
+                    if (!state.requested || state.dragging || abs(state.top.value - target) <= 1f) return@collectLatest
+                    if (state.bottomFilled && abs(state.top.value - state.largeTop) <= 1f) return@collectLatest
+                    if (reduceMotion) {
+                        state.top.snapToSteady(target)
+                    } else {
+                        state.beginAnimating()
+                        try {
+                            var velocity = 0f
+                            interruptible {
+                                state.top.animateToSteady(target, detentSpring(target), velocity, framePeriod) { velocity = it }
+                            }
+                        } finally {
+                            state.endAnimating()
                         }
-                    } finally {
-                        state.endAnimating()
                     }
                 }
             }

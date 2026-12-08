@@ -256,9 +256,16 @@ internal fun rememberMochiEngine(
                 if (item.submenu != null || legacySubmenu != null || (currentAllowPanel && item.panel != null)) {
                     currentFeedback.tick()
                     controller.hover = -1
-                    val parent = if (legacySubmenu == null) item else MochiItem(
-                        label = item.label, destructive = item.destructive, icon = item.icon, submenu = legacySubmenu,
-                    )
+                    val parent = if (legacySubmenu == null) {
+                        item
+                    } else {
+                        MochiItem(
+                            label = item.label,
+                            destructive = item.destructive,
+                            icon = item.icon,
+                            submenu = legacySubmenu,
+                        )
+                    }
                     engineHolder[0]?.openRootSubmenu?.invoke(i, parent)
                     return@MochiCallbacks
                 }
